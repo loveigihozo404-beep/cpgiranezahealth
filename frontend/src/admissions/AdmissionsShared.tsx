@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Award, BookOpen, CalendarDays, ChevronDown, Clock3, Mail, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { fetchAdmissionsProgrammes, filterProgrammes, programmeLevelLabels, type Programme, type ProgrammeLevel } from './admissionsApi'
-import { ADMISSIONS_DEFAULTS, useSiteContent } from '../lib/siteContent'
+import { ADMISSIONS_DEFAULTS, MEDIA_DEFAULTS, useSiteContent } from '../lib/siteContent'
 import './admissions.css'
 
 /** Menu shown in the main navigation dropdown and on the admissions sub-nav. */
@@ -217,8 +217,9 @@ export function ApplyCTA({ title = 'Ready to start your application?', text = 'C
 
 export function AdmissionsHelpBand() {
   const admissions = useSiteContent('content.admissions', ADMISSIONS_DEFAULTS)
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   return (
-    <section className="adm-section">
+    <section className="adm-section" style={{ '--site-media-admissions-help': media.admissionsHelp ? `url("${media.admissionsHelp.replace(/["'()\\]/g, character => encodeURIComponent(character))}")` : 'none' } as React.CSSProperties}>
       <div className="container">
         <div className="adm-help-band">
           <div className="eyebrow"><span className="eyebrow-dot" /> Admissions support</div>

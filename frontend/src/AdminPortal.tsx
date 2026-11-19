@@ -11,8 +11,8 @@ import {
   UserCheck, Clock, CheckCheck, XCircle, Ban,
   HeartPulse, ChevronRight, Archive, ArchiveRestore, FolderOpen, Globe
 } from 'lucide-react'
-import { supabase, getCurrentProfile, isAdminRole, logAudit, getErrorMessage } from './lib/supabase'
-import type { Profile } from './lib/supabase'
+import { apiClient, getCurrentProfile, isAdminRole, logAudit, getErrorMessage } from './lib/apiClient'
+import type { Profile } from './lib/apiClient'
 import {
   useAdminData, fetchDashStats, fetchUsers, fetchCourses,
   fetchSchedules, fetchEnrollments, fetchCertificates,
@@ -37,7 +37,8 @@ import type { DashStats } from './lib/adminHooks'
 import './admin.css'
 import FileUploader from './components/FileUploader'
 import { PasswordField } from './components/PasswordField'
-import { createPrivateFileUrl, getPublicFileUrl, moveStoredFile, type UploadedFile } from './lib/storage'
+import { createPrivateFileUrl, moveStoredFile, type UploadedFile } from './lib/storage'
+import SiteImagePicker from './components/SiteImagePicker'
 import { AdminApplications, AdminDocuments, AdminWebsiteContent } from './AdminExtras'
 import { BRAND_DEFAULTS, useSiteContent } from './lib/siteContent'
 import { ThemeToggle } from './components/ThemeToggle'
@@ -45,6 +46,11 @@ import { ThemeToggle } from './components/ThemeToggle'
 // ── Toast ──────────────────────────────────────────────────────────────────
 type ToastType = 'success' | 'error' | 'info'
 interface ToastMsg { id: number; type: ToastType; text: string }
+
+function booleanOptionValue(value: unknown, fallback: boolean): string {
+  if (value == null) return String(fallback)
+  return String(value === true || value === 1 || value === '1' || value === 'true')
+}
 
 function useToast() {
   const [toasts, setToasts] = useState<ToastMsg[]>([])
@@ -54,7 +60,8 @@ function useToast() {
     setToasts(t => [...t, { id, type, text }])
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4000)
   }, [])
-  return { toasts, show }
+  const close = useCallback((id: number) => setToasts(t => t.filter(x => x.id !== id)), [])
+  return { toasts, show, close }
 }
 
 function ToastContainer({ toasts, onClose }: { toasts: ToastMsg[]; onClose: (id: number) => void }) {
@@ -75,8 +82,18 @@ function ToastContainer({ toasts, onClose }: { toasts: ToastMsg[]; onClose: (id:
 
 // ── Confirm Dialog ─────────────────────────────────────────────────────────
 function ConfirmDialog({ message, onConfirm, onCancel }: {
-  message: string; onConfirm: () => void; onCancel: () => void
+  message: string; onConfirm: () => void | Promise<void>; onCancel: () => void
 }) {
+  const [error, setError] = useState('')
+  async function confirm() {
+    setError('')
+    try {
+      await onConfirm()
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'The action could not be completed.'))
+    }
+  }
+
   return (
     <div className="admin-modal-overlay" onClick={onCancel}>
       <div className="admin-modal admin-confirm-modal" onClick={e => e.stopPropagation()}>
@@ -84,10 +101,11 @@ function ConfirmDialog({ message, onConfirm, onCancel }: {
           <div className="admin-confirm-icon"><AlertTriangle size={22} /></div>
           <h2>Confirm Action</h2>
           <p>{message}</p>
+          {error && <p role="alert" style={{ color: '#ef4444' }}>{error}</p>}
         </div>
         <div className="admin-modal-footer">
           <button className="admin-btn admin-btn-ghost" onClick={onCancel}>Cancel</button>
-          <button className="admin-btn admin-btn-danger" onClick={onConfirm}>Confirm</button>
+          <button className="admin-btn admin-btn-danger" onClick={confirm}>Confirm</button>
         </div>
 
       </div>
@@ -112,14 +130,14 @@ function PasswordChangePage({ onDone }: { onDone: () => void }) {
     setErr('')
     if (next.length < 8) { setErr('Password must be at least 8 characters.'); return }
     if (next !== conf) { setErr('Passwords do not match.'); return }
-    if (!supabase) { setErr('Supabase not configured.'); return }
+    if (!apiClient) { setErr('The PHP API is unavailable.'); return }
     setLoading(true)
     // Re-authenticate with current password first
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await apiClient.auth.getUser()
     if (!user?.email) { setErr('Session error. Please log in again.'); setLoading(false); return }
-    const { error: signInErr } = await supabase.auth.signInWithPassword({ email: user.email, password: cur })
+    const { error: signInErr } = await apiClient.auth.signInWithPassword({ email: user.email, password: cur })
     if (signInErr) { setErr('Current password is incorrect.'); setLoading(false); return }
-    const { error } = await supabase.auth.updateUser({ password: next })
+    const { error } = await apiClient.auth.updateUser({ password: next })
     if (error) { setErr(error.message); setLoading(false); return }
     await logAudit('PASSWORD_CHANGE', 'auth', user.id)
     setLoading(false)
@@ -220,20 +238,33 @@ export type { ToastType, ToastMsg }
 function AdminDashboard({ onNav, profile }: { onNav: (k: string) => void; profile: Profile | null }) {
   const [stats, setStats] = useState<DashStats | null>(null)
   const [logs, setLogs] = useState<Awaited<ReturnType<typeof fetchAuditLogs>>>([])
+  const [activityLogs, setActivityLogs] = useState<Awaited<ReturnType<typeof fetchAuditLogs>>>([])
   const [enrollments, setEnrollments] = useState<Awaited<ReturnType<typeof fetchEnrollments>>>([])
   const [refreshing, setRefreshing] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] || 'Administrator'
 
   async function load() {
     setRefreshing(true)
-    await Promise.all([
-      fetchDashStats().then(setStats),
-      fetchAuditLogs().then(d => setLogs(d.slice(0, 8))),
-      fetchEnrollments().then(setEnrollments)
-    ])
-    setRefreshing(false)
+    setLoadError('')
+    try {
+      const [nextStats, nextLogs, nextEnrollments] = await Promise.all([
+        fetchDashStats(),
+        fetchAuditLogs(),
+        fetchEnrollments(),
+      ])
+      setStats(nextStats)
+      setActivityLogs(nextLogs)
+      setLogs(nextLogs.slice(0, 8))
+      setEnrollments(nextEnrollments)
+    } catch (err: unknown) {
+      console.error('[admin] dashboard data load failed:', err)
+      setLoadError(getErrorMessage(err, 'Dashboard data could not be loaded.'))
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   useEffect(() => { load() }, [])
@@ -255,7 +286,7 @@ function AdminDashboard({ onNav, profile }: { onNav: (k: string) => void; profil
     date.setDate(date.getDate() - (6 - index))
     return date
   })
-  const activityData = activityDays.map(day => logs.filter(log => {
+  const activityData = activityDays.map(day => activityLogs.filter(log => {
     const created = new Date(log.created_at)
     return created >= day && created < new Date(day.getTime() + 86400000)
   }).length)
@@ -285,6 +316,13 @@ function AdminDashboard({ onNav, profile }: { onNav: (k: string) => void; profil
         </button>
       </div>
 
+      {loadError && (
+        <div className="admin-card admin-dashboard-error" role="alert">
+          <div><strong>Dashboard data is unavailable</strong><span>{loadError}</span></div>
+          <button className="admin-btn admin-btn-ghost" onClick={load} disabled={refreshing}>Try again</button>
+        </div>
+      )}
+
       <div className="admin-welcome-banner">
         <div>
           <span className="admin-eyebrow">CP Giraneza Health · Admin Portal</span>
@@ -297,22 +335,22 @@ function AdminDashboard({ onNav, profile }: { onNav: (k: string) => void; profil
         </div>
       </div>
 
-      {!stats ? (
+      {!stats && !loadError ? (
         <div className="admin-loading"><div className="admin-spinner" /><span>Loading statistics…</span></div>
-      ) : (
+      ) : stats ? (
         <div className="admin-stats-grid">
           {cards.map(c => (
-            <div className="admin-stat-card" key={c.label} style={{ cursor: 'pointer' }} onClick={() => onNav(c.key)}>
+            <button type="button" className="admin-stat-card" key={c.label} style={{ cursor: 'pointer', width: '100%', textAlign: 'left', font: 'inherit' }} onClick={() => onNav(c.key)}>
               <div className={`admin-stat-icon ${c.color}`}><c.icon size={20} /></div>
               <div className="admin-stat-body">
                 <small>{c.label}</small>
                 <strong>{c.value}</strong>
                 <span>Click to manage</span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
-      )}
+      ) : null}
 
       <div className="admin-dash-grid">
         <div className="admin-card admin-activity-overview">
@@ -418,8 +456,8 @@ function AdminDashboard({ onNav, profile }: { onNav: (k: string) => void; profil
             </button>
             <div className="admin-operation-item admin-operation-status">
               <span className="admin-operation-icon cyan"><Shield size={17} /></span>
-              <span><small>System status</small><strong>{supabase ? 'Operational' : 'Not configured'}</strong><em>{profile ? 'Admin access verified' : 'Session unavailable'}</em></span>
-              <span className={`admin-status-dot ${supabase && profile ? 'online' : ''}`} aria-label={supabase && profile ? 'Operational' : 'Unavailable'} />
+              <span><small>System status</small><strong>{apiClient ? 'Operational' : 'Not configured'}</strong><em>{profile ? 'Admin access verified' : 'Session unavailable'}</em></span>
+              <span className={`admin-status-dot ${apiClient && profile ? 'online' : ''}`} aria-label={apiClient && profile ? 'Operational' : 'Unavailable'} />
             </div>
           </div>
         </div>
@@ -490,6 +528,8 @@ function AdminUsers({ toast, onViewApplications }: { toast: (m: string, t?: Toas
   const [openActions, setOpenActions] = useState<{ userId: string; top: number; left: number } | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Profile | null>(null)
+  const [showAddStudent, setShowAddStudent] = useState(false)
+  const [addStudentBusy, setAddStudentBusy] = useState(false)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   const isArchived = (u: Profile) => (u as { is_archived?: boolean }).is_archived === true
@@ -568,9 +608,12 @@ function AdminUsers({ toast, onViewApplications }: { toast: (m: string, t?: Toas
     <div>
       <div className="admin-page-header">
         <div><h1>Students</h1><p>Manage students, applicants, account requests and roles</p></div>
-        <button className="admin-btn admin-btn-ghost" onClick={() => setShowArchived(!showArchived)}>
-          {showArchived ? <UserCheck size={14} /> : <Archive size={14} />} {showArchived ? 'Show active students' : `Show archived (${archivedCount})`}
-        </button>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <button className="admin-btn admin-btn-primary" onClick={() => setShowAddStudent(true)}><Plus size={14} /> Add Student</button>
+          <button className="admin-btn admin-btn-ghost" onClick={() => setShowArchived(!showArchived)}>
+            {showArchived ? <UserCheck size={14} /> : <Archive size={14} />} {showArchived ? 'Show active students' : `Show archived (${archivedCount})`}
+          </button>
+        </div>
       </div>
       <div className="admin-card admin-students-card">
         <div className="admin-card-header">
@@ -580,7 +623,7 @@ function AdminUsers({ toast, onViewApplications }: { toast: (m: string, t?: Toas
               <input placeholder="Search students…" value={q} onChange={e => setQ(e.target.value)} />
             </div>
             <select className="admin-filter-select" aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-              <option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option>
+              <option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="ACTIVE">Active</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="SUSPENDED">Suspended</option>
             </select>
             <select className="admin-filter-select" aria-label="Filter by role" value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
               <option value="ALL">All roles</option><option value="STUDENT">Student</option><option value="ADMIN">Admin</option>
@@ -630,12 +673,121 @@ function AdminUsers({ toast, onViewApplications }: { toast: (m: string, t?: Toas
           {actionUser.role !== 'ADMIN' && <button onClick={() => { setOpenActions(null); setConfirm({ msg: `Promote ${actionUser.full_name} to ADMIN?`, fn: async () => { await updateUserRole(actionUser.id, 'ADMIN'); toast('Role updated'); reload(); setConfirm(null) } }) }}><UserCheck size={13} /> Make Admin</button>}
           {actionUser.request_status !== 'APPROVED' && <button onClick={() => { setOpenActions(null); setConfirm({ msg: `Approve the account request for ${actionUser.full_name}?`, fn: async () => { await updateUserProfile(actionUser.id, { request_status: 'APPROVED' }); toast('Your request approved'); reload(); setConfirm(null) } }) }}><CheckCheck size={13} /> Approve</button>}
           {actionUser.request_status !== 'REJECTED' && <button className="danger" onClick={() => { setOpenActions(null); setConfirm({ msg: `Reject the account request for ${actionUser.full_name}?`, fn: async () => { await updateUserProfile(actionUser.id, { request_status: 'REJECTED' }); toast('Application rejected'); reload(); setConfirm(null) } }) }}><XCircle size={13} /> Reject</button>}
-          {actionUser.role === 'STUDENT' && <button onClick={() => { setOpenActions(null); setConfirm({ msg: isArchived(actionUser) ? `Restore ${actionUser.full_name} to the active student list?` : `Archive ${actionUser.full_name}? The account and its records are kept safe — archived students are hidden from the active list and can be restored at any time.`, fn: async () => { try { await updateStudentArchive(actionUser.id, !isArchived(actionUser), actionUser.full_name); toast(isArchived(actionUser) ? 'Student restored' : 'Student archived'); reload() } catch (err: unknown) { toast(err instanceof Error ? err.message : 'Action failed', 'error') } setConfirm(null) } }) }}>{isArchived(actionUser) ? <ArchiveRestore size={13} /> : <Archive size={13} />} {isArchived(actionUser) ? 'Restore' : 'Archive'}</button>}
-          {actionUser.role === 'STUDENT' && <button className="danger" onClick={() => { setOpenActions(null); setConfirm({ msg: `Permanently delete ${actionUser.full_name}? This removes the student's profile and can affect their enrolments and other linked records. This cannot be undone. If you only need to take them out of the active list, archive the student instead.`, fn: async () => { try { await deleteStudentProfile(actionUser.id, actionUser.full_name); toast('Student deleted'); reload() } catch (err: unknown) { toast(err instanceof Error ? err.message : 'Delete failed', 'error') } setConfirm(null) } }) }}><Trash2 size={13} /> Delete</button>}
+          {actionUser.role === 'STUDENT' && <button onClick={() => { setOpenActions(null); setConfirm({ msg: isArchived(actionUser) ? `Restore ${actionUser.full_name} to the active student list?` : `Archive ${actionUser.full_name}? The account and its records are kept safe — archived students are hidden from the active list and can be restored at any time.`, fn: async () => { try { await updateStudentArchive(actionUser.id, !isArchived(actionUser), actionUser.full_name); toast(isArchived(actionUser) ? 'Student restored' : 'Student archived'); reload() } catch (err: unknown) { toast(getErrorMessage(err, 'Action failed'), 'error') } setConfirm(null) } }) }}>{isArchived(actionUser) ? <ArchiveRestore size={13} /> : <Archive size={13} />} {isArchived(actionUser) ? 'Restore' : 'Archive'}</button>}
+          {actionUser.role === 'STUDENT' && <button className="danger" onClick={() => { setOpenActions(null); setConfirm({ msg: `Permanently delete ${actionUser.full_name}? This removes the student's profile and can affect their enrolments and other linked records. This cannot be undone. If you only need to take them out of the active list, archive the student instead.`, fn: async () => { try { await deleteStudentProfile(actionUser.id, actionUser.full_name); toast('Student deleted'); reload() } catch (err: unknown) { toast(getErrorMessage(err, 'Delete failed'), 'error') } setConfirm(null) } }) }}><Trash2 size={13} /> Delete</button>}
         </div>,
         document.body
       )}
 
+      {showAddStudent && (
+        <div className="admin-modal-overlay" onClick={() => setShowAddStudent(false)}>
+          <div className="admin-modal" onClick={e => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <h2>Add Student</h2>
+              <button className="admin-icon-btn" onClick={() => setShowAddStudent(false)}><X size={16} /></button>
+            </div>
+            <form onSubmit={async (e) => {
+              e.preventDefault()
+              const form = new FormData(e.currentTarget)
+              const firstName = String(form.get('first_name') || '').trim()
+              const lastName = String(form.get('last_name') || '').trim()
+              const email = String(form.get('email') || '').trim().toLowerCase()
+              const phone = String(form.get('phone') || '').trim()
+              const password = String(form.get('password') || '').trim()
+              const age = String(form.get('age') || '').trim()
+              const sex = String(form.get('sex') || '').trim()
+              const diploma = String(form.get('diploma') || '').trim()
+              const residence = String(form.get('residence') || '').trim()
+
+              if (!firstName || !lastName || !email || !password) {
+                toast('First name, last name, email and password are required.', 'error')
+                return
+              }
+              if (age && (!Number.isInteger(Number(age)) || Number(age) < 1 || Number(age) > 120)) {
+                toast('Enter a valid age between 1 and 120.', 'error')
+                return
+              }
+
+              setAddStudentBusy(true)
+              try {
+                const { error } = await apiClient.auth.signUp({
+                  email,
+                  password,
+                  options: {
+                    data: {
+                      full_name: `${firstName} ${lastName}`,
+                      phone,
+                      age: age || undefined,
+                      sex: sex || undefined,
+                      diploma: diploma || undefined,
+                      residence: residence || undefined,
+                    },
+                  },
+                })
+                if (error) throw new Error(error.message)
+                toast('Student account is pending verification; the verification email is queued.')
+                setShowAddStudent(false)
+                reload()
+              } catch (err: unknown) {
+                console.error('[admin] add student failed:', err)
+                toast(getErrorMessage(err, 'Student could not be created.'), 'error')
+              } finally {
+                setAddStudentBusy(false)
+              }
+            }}>
+              <div className="admin-modal-body">
+                <div className="admin-form-grid">
+                  <div className="admin-field">
+                    <label>First Name</label>
+                    <input name="first_name" required />
+                  </div>
+                  <div className="admin-field">
+                    <label>Last Name</label>
+                    <input name="last_name" required />
+                  </div>
+                  <div className="admin-field">
+                    <label>Email</label>
+                    <input name="email" type="email" required />
+                  </div>
+                  <div className="admin-field">
+                    <label>Phone</label>
+                    <input name="phone" type="tel" placeholder="+250…" />
+                  </div>
+                  <div className="admin-field">
+                    <label>Age</label>
+                    <input name="age" type="number" min="1" max="120" />
+                  </div>
+                  <div className="admin-field">
+                    <label>Gender</label>
+                    <select name="sex" defaultValue="">
+                      <option value="">Not provided</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="MALE">Male</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+                  <div className="admin-field">
+                    <label>Programme</label>
+                    <input name="diploma" placeholder="e.g. Health and Social Care" />
+                  </div>
+                  <div className="admin-field">
+                    <label>Location</label>
+                    <input name="residence" placeholder="e.g. Kigali" />
+                  </div>
+                  <div className="admin-field admin-field-full">
+                    <label>Password</label>
+                    <input name="password" type="password" minLength={8} autoComplete="new-password" required placeholder="Create initial password (8+ characters)" />
+                  </div>
+                </div>
+              </div>
+              <div className="admin-modal-footer">
+                <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setShowAddStudent(false)}>Cancel</button>
+                <button type="submit" className="admin-btn admin-btn-primary" disabled={addStudentBusy}>{addStudentBusy ? 'Creating…' : 'Add Student'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {editing && (
         <div className="admin-modal-overlay" onClick={() => setEditing(null)}>
           <div className="admin-modal" onClick={e => e.stopPropagation()}>
@@ -665,8 +817,10 @@ function AdminUsers({ toast, onViewApplications }: { toast: (m: string, t?: Toas
                     <label>Request status</label>
                     <select name="request_status" defaultValue={editing.request_status ?? 'PENDING'}>
                       <option value="PENDING">PENDING</option>
+                      <option value="ACTIVE">ACTIVE</option>
                       <option value="APPROVED">APPROVED</option>
                       <option value="REJECTED">REJECTED</option>
+                      <option value="SUSPENDED">SUSPENDED</option>
                     </select>
                   </div>
                   <div className="admin-field">
@@ -716,9 +870,9 @@ function AdminUsers({ toast, onViewApplications }: { toast: (m: string, t?: Toas
 function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data: courses, loading, error, reload } = useAdminData(fetchCourses)
   const [q, setQ] = useState('')
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').Course> | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').Course> | null>(null)
   const [materialFile, setMaterialFile] = useState<UploadedFile | null>(null)
-  const [coverFile, setCoverFile] = useState<UploadedFile | null>(null)
+  const [materialRemoved, setMaterialRemoved] = useState(false)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   const filtered = courses.filter(c =>
@@ -730,29 +884,33 @@ function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) 
     if (modal === null) return
     const fd = new FormData(e.currentTarget)
     try {
-      const savedCourse = await upsertCourse({
+      const hasMaterial = Boolean(materialFile || (!materialRemoved && modal.material_path))
+      const materialValues = materialRemoved
+        ? { material_path: null, material_name: null, material_type: null, material_size: null }
+        : materialFile
+          ? { material_path: materialFile.path, material_name: materialFile.name, material_type: materialFile.type, material_size: materialFile.size }
+          : {}
+      await upsertCourse({
         ...modal,
+        ...materialValues,
         title: fd.get('title') as string,
         slug: (fd.get('title') as string).toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
         description: fd.get('description') as string,
         duration: fd.get('duration') as string,
         price: parseFloat(fd.get('price') as string) || 0,
-        image_url: fd.get('image_url') as string,
+        image_url: String(modal.image_url ?? ''),
         is_published: (fd.get('is_published') as string) === 'true',
         is_featured: (fd.get('is_featured') as string) === 'true',
-        objectives: [],
-        requirements: [],
+        is_material_public: hasMaterial && fd.get('is_material_public') === 'true',
+        material_path: materialRemoved ? null : modal.material_path,
+        material_name: materialRemoved ? null : modal.material_name,
+        material_type: materialRemoved ? null : modal.material_type,
+        material_size: materialRemoved ? null : modal.material_size,
+        objectives: modal.objectives ?? [],
+        requirements: modal.requirements ?? [],
       })
-      if (materialFile) {
-        const finalPath = materialFile.path.startsWith('pending-course/') ? await moveStoredFile('course-files', materialFile.path, `courses/${savedCourse.id}/${materialFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`) : materialFile.path
-        await upsertCourse({ id: savedCourse.id, material_path: finalPath, material_name: materialFile.name, material_type: materialFile.type, material_size: materialFile.size })
-      }
-      if (coverFile) {
-        const finalPath = coverFile.path.startsWith('pending-cover/') ? await moveStoredFile('gallery', coverFile.path, `course-covers/${savedCourse.id}/${coverFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`) : coverFile.path
-        await upsertCourse({ id: savedCourse.id, cover_path: finalPath, image_url: getPublicFileUrl('gallery', finalPath) })
-      }
       toast(modal.id ? 'Course updated' : 'Course created')
-      setModal(null); setMaterialFile(null); setCoverFile(null)
+      setModal(null); setMaterialFile(null); setMaterialRemoved(false)
       reload()
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : 'Save failed', 'error')
@@ -763,7 +921,7 @@ function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) 
     <div>
       <div className="admin-page-header">
         <div><h1>Courses</h1><p>Manage learning programs</p></div>
-        <button className="admin-btn admin-btn-primary" onClick={() => setModal({})}>
+        <button className="admin-btn admin-btn-primary" onClick={() => { setMaterialFile(null); setMaterialRemoved(false); setModal({}) }}>
           <Plus size={14} /> Add Course
         </button>
       </div>
@@ -793,7 +951,7 @@ function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) 
                     <td>{c.is_featured ? <Star size={14} color="#f59e0b" /> : <StarOff size={14} color="#3a6070" />}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 5 }}>
-                        <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setModal(c)}><Pencil size={12} /></button>
+                        <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => { setMaterialFile(null); setMaterialRemoved(false); setModal(c) }}><Pencil size={12} /></button>
                         <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={async () => {
                           await toggleCoursePublished(c.id, !c.is_published)
                           toast(c.is_published ? 'Unpublished' : 'Published')
@@ -805,8 +963,8 @@ function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) 
                           reload()
                         }}>{c.is_featured ? <StarOff size={12} /> : <Star size={12} />}</button>
                         <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => setConfirm({
-                          msg: `Delete "${c.title}"? This cannot be undone.`,
-                          fn: async () => { await deleteCourse(c.id); toast('Course deleted'); reload(); setConfirm(null) }
+                          msg: `Permanently delete "${c.title}"? Linked schedules, enrollments, applications or certificates block deletion. Course files are retained. Unpublish the course to hide it without deleting linked records.`,
+                          fn: async () => { await deleteCourse(c.id); toast('Course deleted; attached files were retained'); reload(); setConfirm(null) }
                         })}><Trash2 size={12} /></button>
                       </div>
                     </td>
@@ -845,24 +1003,25 @@ function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) 
                     <input name="price" type="number" defaultValue={modal.price ?? 0} />
                   </div>
                   <div className="admin-field admin-field-full">
-                    <label>Image URL</label>
-                    <input name="image_url" defaultValue={modal.image_url ?? ''} placeholder="https://…" />
+                    <SiteImagePicker label="Course cover image" value={String(modal.image_url ?? '')} onChange={image_url => setModal(current => current ? { ...current, image_url } : current)} />
                   </div>
-                  <div className="admin-field admin-field-full"><label>Course Cover Image</label><FileUploader bucket="gallery" pathPrefix={modal.id ? `course-covers/${modal.id}` : 'pending-cover'} value={coverFile || (modal.cover_path ? { path: modal.cover_path, name: 'Current course cover', type: 'image/*', size: 0 } : null)} accept="image/jpeg,image/png,image/webp" maxBytes={10 * 1024 * 1024} onUploaded={setCoverFile} onRemoved={() => setCoverFile(null)} /></div>
                   <div className="admin-field admin-field-full">
                     <label>Course Materials</label>
-                    <FileUploader bucket="course-files" pathPrefix={modal.id ? `courses/${modal.id}` : 'pending-course'} value={materialFile || (modal.material_path ? { path: modal.material_path, name: modal.material_name || 'Current course material', type: modal.material_type || 'file', size: modal.material_size || 0 } : null)} accept="application/pdf,.pdf,.doc,.docx,.ppt,.pptx,.zip,image/jpeg,image/png" maxBytes={25 * 1024 * 1024} onUploaded={setMaterialFile} onRemoved={() => setMaterialFile(null)} />
+                    <FileUploader bucket="course-files" pathPrefix={modal.id ? `courses/${modal.id}` : 'pending-course'} value={materialFile || (modal.material_path ? { path: modal.material_path, name: modal.material_name || 'Current course material', type: modal.material_type || 'file', size: modal.material_size || 0 } : null)} accept="application/pdf,.pdf,.doc,.docx,.ppt,.pptx,.zip,image/jpeg,image/png" maxBytes={25 * 1024 * 1024} onUploaded={file => { setMaterialFile(file); setMaterialRemoved(false) }} onRemoved={() => { setMaterialFile(null); setMaterialRemoved(true); setModal(current => current ? { ...current, material_path: undefined, material_name: undefined, material_type: undefined, material_size: undefined, is_material_public: false } : current) }} />
+                  </div>
+                  <div className="admin-field admin-field-full">
+                    <label><input name="is_material_public" type="checkbox" value="true" checked={Boolean(modal.is_material_public) && !materialRemoved} onChange={event => setModal(current => current ? { ...current, is_material_public: event.target.checked } : current)} /> Allow public download when this course is published</label>
                   </div>
                   <div className="admin-field">
                     <label>Published</label>
-                    <select name="is_published" defaultValue={String(modal.is_published ?? false)}>
+                    <select name="is_published" defaultValue={booleanOptionValue(modal.is_published, false)}>
                       <option value="false">Draft</option>
                       <option value="true">Published</option>
                     </select>
                   </div>
                   <div className="admin-field">
                     <label>Featured</label>
-                    <select name="is_featured" defaultValue={String(modal.is_featured ?? false)}>
+                    <select name="is_featured" defaultValue={booleanOptionValue(modal.is_featured, false)}>
                       <option value="false">No</option>
                       <option value="true">Yes</option>
                     </select>
@@ -886,7 +1045,7 @@ function AdminCourses({ toast }: { toast: (m: string, t?: ToastType) => void }) 
 function AdminSchedules({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchSchedules)
   const { data: courses } = useAdminData(fetchCourses)
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').CourseSchedule> | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').CourseSchedule> | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -925,7 +1084,7 @@ function AdminSchedules({ toast }: { toast: (m: string, t?: ToastType) => void }
               <thead><tr><th>Course</th><th>Start</th><th>End</th><th>Location</th><th>Seats</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 {data.length === 0 ? <tr><td colSpan={7}><div className="admin-empty"><p>No schedules yet.</p></div></td></tr>
-                  : data.map((s: import('./lib/supabase').CourseSchedule & { courses?: { title: string } }) => (
+                  : data.map((s: import('./lib/apiClient').CourseSchedule & { courses?: { title: string } }) => (
                     <tr key={s.id}>
                       <td><strong>{s.courses?.title ?? s.course_id}</strong></td>
                       <td>{fmtDate(s.starts_at)}</td>
@@ -1064,7 +1223,7 @@ function AdminCertificates({ toast }: { toast: (m: string, t?: ToastType) => voi
   const { data: users } = useAdminData(fetchUsers)
   const { data: courses } = useAdminData(fetchCourses)
   const [q, setQ] = useState('')
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').Certificate> | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').Certificate> | null>(null)
   const [certificateFile, setCertificateFile] = useState<UploadedFile | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
@@ -1072,7 +1231,7 @@ function AdminCertificates({ toast }: { toast: (m: string, t?: ToastType) => voi
     `${(c as { profiles?: { full_name?: string } }).profiles?.full_name} ${c.certificate_number}`.toLowerCase().includes(q.toLowerCase())
   )
 
-  async function openCertificate(c: import('./lib/supabase').Certificate) {
+  async function openCertificate(c: import('./lib/apiClient').Certificate) {
     if (!c.file_path) return
     try {
       const url = await createPrivateFileUrl('certificates', c.file_path)
@@ -1193,7 +1352,7 @@ function AdminCertificates({ toast }: { toast: (m: string, t?: ToastType) => voi
 function AdminNews({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchNews)
   const [q, setQ] = useState('')
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').NewsItem> | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').NewsItem> | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   const filtered = data.filter(n => `${n.title} ${n.category}`.toLowerCase().includes(q.toLowerCase()))
@@ -1211,7 +1370,7 @@ function AdminNews({ toast }: { toast: (m: string, t?: ToastType) => void }) {
         category: fd.get('category') as string,
         excerpt: fd.get('excerpt') as string,
         content: fd.get('content') as string,
-        image_url: fd.get('image_url') as string,
+        image_url: String(modal.image_url ?? ''),
         is_published: (fd.get('is_published') as string) === 'true',
       })
       toast(modal.id ? 'Article updated' : 'Article created')
@@ -1264,10 +1423,10 @@ function AdminNews({ toast }: { toast: (m: string, t?: ToastType) => void }) {
                 <div className="admin-form-grid">
                   <div className="admin-field admin-field-full"><label>Title *</label><input name="title" defaultValue={modal.title ?? ''} required /></div>
                   <div className="admin-field"><label>Category</label><input name="category" defaultValue={modal.category ?? 'Insights'} /></div>
-                  <div className="admin-field"><label>Status</label><select name="is_published" defaultValue={String(modal.is_published ?? false)}><option value="false">Draft</option><option value="true">Published</option></select></div>
+                  <div className="admin-field"><label>Status</label><select name="is_published" defaultValue={booleanOptionValue(modal.is_published, false)}><option value="false">Draft</option><option value="true">Published</option></select></div>
                   <div className="admin-field admin-field-full"><label>Excerpt</label><textarea name="excerpt" defaultValue={modal.excerpt ?? ''} /></div>
                   <div className="admin-field admin-field-full"><label>Content</label><textarea name="content" defaultValue={modal.content ?? ''} style={{ minHeight: 140 }} /></div>
-                  <div className="admin-field admin-field-full"><label>Image URL</label><input name="image_url" defaultValue={modal.image_url ?? ''} /></div>
+                  <div className="admin-field admin-field-full"><SiteImagePicker label="Article image" value={String(modal.image_url ?? '')} onChange={image_url => setModal(current => current ? { ...current, image_url } : current)} /></div>
                 </div>
               </div>
               <div className="admin-modal-footer"><button type="button" className="admin-btn admin-btn-ghost" onClick={() => setModal(null)}>Cancel</button><button type="submit" className="admin-btn admin-btn-primary">Save</button></div>
@@ -1283,8 +1442,7 @@ function AdminNews({ toast }: { toast: (m: string, t?: ToastType) => void }) {
 // ── Gallery ────────────────────────────────────────────────────────────────
 function AdminGallery({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchGallery)
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').GalleryItem> | null>(null)
-  const [galleryFile, setGalleryFile] = useState<UploadedFile | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').GalleryItem> | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -1292,13 +1450,10 @@ function AdminGallery({ toast }: { toast: (m: string, t?: ToastType) => void }) 
     if (modal === null) return
     const fd = new FormData(e.currentTarget)
     try {
-      const savedItem = await upsertGalleryItem({ ...modal, category: fd.get('category') as string, caption: fd.get('caption') as string, image_url: modal.image_url || 'pending' })
-      if (galleryFile) {
-        const finalPath = galleryFile.path.startsWith('pending-gallery/') ? await moveStoredFile('gallery', galleryFile.path, `gallery/${savedItem.id}/${galleryFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`) : galleryFile.path
-        await upsertGalleryItem({ id: savedItem.id, image_path: finalPath, image_url: getPublicFileUrl('gallery', finalPath) })
-      }
+      if (!modal.image_url) throw new Error('Upload a gallery image before saving.')
+      await upsertGalleryItem({ ...modal, category: fd.get('category') as string, caption: fd.get('caption') as string, image_url: modal.image_url })
       toast(modal.id ? 'Item updated' : 'Item added')
-      setModal(null); setGalleryFile(null); reload()
+      setModal(null); reload()
     } catch (err: unknown) { toast(err instanceof Error ? err.message : 'Save failed', 'error') }
   }
 
@@ -1335,7 +1490,7 @@ function AdminGallery({ toast }: { toast: (m: string, t?: ToastType) => void }) 
             <form onSubmit={save}>
               <div className="admin-modal-body">
                 <div className="admin-form-grid single">
-                  <div className="admin-field"><label>Gallery Image *</label><FileUploader bucket="gallery" pathPrefix={modal.id ? `gallery/${modal.id}` : 'pending-gallery'} value={galleryFile || (modal.image_path ? { path: modal.image_path, name: 'Current gallery image', type: 'image/*', size: 0 } : null)} accept="image/jpeg,image/png,image/webp" maxBytes={10 * 1024 * 1024} onUploaded={setGalleryFile} onRemoved={() => setGalleryFile(null)} /></div>
+                  <div className="admin-field"><SiteImagePicker label="Gallery image *" value={String(modal.image_url ?? '')} onChange={image_url => setModal(current => current ? { ...current, image_url } : current)} /></div>
                   <div className="admin-field"><label>Category</label><input name="category" defaultValue={modal.category ?? 'General'} /></div>
                   <div className="admin-field"><label>Caption</label><input name="caption" defaultValue={modal.caption ?? ''} /></div>
                 </div>
@@ -1353,7 +1508,7 @@ function AdminGallery({ toast }: { toast: (m: string, t?: ToastType) => void }) 
 // ── Careers ────────────────────────────────────────────────────────────────
 function AdminCareers({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchCareers)
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').Career> | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').Career> | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -1362,7 +1517,7 @@ function AdminCareers({ toast }: { toast: (m: string, t?: ToastType) => void }) 
     const fd = new FormData(e.currentTarget)
     const title = fd.get('job_title') as string
     try {
-      await upsertCareer({ ...modal, job_title: title, slug: title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''), department: fd.get('department') as string, location: fd.get('location') as string, employment_type: fd.get('employment_type') as string, description: fd.get('description') as string, requirements: [], is_published: (fd.get('is_published') as string) === 'true' })
+      await upsertCareer({ ...modal, job_title: title, slug: title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''), department: fd.get('department') as string, location: fd.get('location') as string, employment_type: fd.get('employment_type') as string, description: fd.get('description') as string, requirements: modal.requirements ?? [], is_published: (fd.get('is_published') as string) === 'true' })
       toast(modal.id ? 'Career updated' : 'Career created')
       setModal(null); reload()
     } catch (err: unknown) { toast(err instanceof Error ? err.message : 'Save failed', 'error') }
@@ -1412,7 +1567,7 @@ function AdminCareers({ toast }: { toast: (m: string, t?: ToastType) => void }) 
                   <div className="admin-field"><label>Department</label><input name="department" defaultValue={modal.department ?? ''} /></div>
                   <div className="admin-field"><label>Location</label><input name="location" defaultValue={modal.location ?? 'Kigali'} /></div>
                   <div className="admin-field"><label>Employment Type</label><select name="employment_type" defaultValue={modal.employment_type ?? 'Full-time'}><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Volunteer</option></select></div>
-                  <div className="admin-field"><label>Status</label><select name="is_published" defaultValue={String(modal.is_published ?? false)}><option value="false">Draft</option><option value="true">Published</option></select></div>
+                  <div className="admin-field"><label>Status</label><select name="is_published" defaultValue={booleanOptionValue(modal.is_published, false)}><option value="false">Draft</option><option value="true">Published</option></select></div>
                   <div className="admin-field admin-field-full"><label>Description</label><textarea name="description" defaultValue={modal.description ?? ''} style={{ minHeight: 120 }} /></div>
                 </div>
               </div>
@@ -1431,7 +1586,7 @@ function AdminJobApplications({ toast }: { toast: (m: string, t?: ToastType) => 
   const { data, loading, reload } = useAdminData(fetchJobApplications)
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
-  const [viewing, setViewing] = useState<import('./lib/supabase').JobApplication | null>(null)
+  const [viewing, setViewing] = useState<import('./lib/apiClient').JobApplication | null>(null)
 
   const filtered = data.filter(a => {
     const match = `${a.full_name} ${a.email}`.toLowerCase().includes(q.toLowerCase())
@@ -1443,7 +1598,7 @@ function AdminJobApplications({ toast }: { toast: (m: string, t?: ToastType) => 
     catch (err: unknown) { toast(err instanceof Error ? err.message : 'Failed', 'error') }
   }
 
-  async function openResume(application: import('./lib/supabase').JobApplication) {
+  async function openResume(application: import('./lib/apiClient').JobApplication) {
     if (!application.resume_path) return
     try {
       const url = await createPrivateFileUrl('career-files', application.resume_path)
@@ -1512,7 +1667,7 @@ function AdminJobApplications({ toast }: { toast: (m: string, t?: ToastType) => 
 // ── Home Care Services ─────────────────────────────────────────────────────
 function AdminHomecareServices({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchHomecareServices)
-  const [modal, setModal] = useState<Partial<import('./lib/supabase').HomecareService> | null>(null)
+  const [modal, setModal] = useState<Partial<import('./lib/apiClient').HomecareService> | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -1566,7 +1721,7 @@ function AdminHomecareServices({ toast }: { toast: (m: string, t?: ToastType) =>
                 <div className="admin-form-grid single">
                   <div className="admin-field"><label>Name *</label><input name="name" defaultValue={modal.name ?? ''} required /></div>
                   <div className="admin-field"><label>Description</label><textarea name="description" defaultValue={modal.description ?? ''} /></div>
-                  <div className="admin-field"><label>Status</label><select name="is_active" defaultValue={String(modal.is_active ?? true)}><option value="true">Active</option><option value="false">Inactive</option></select></div>
+                  <div className="admin-field"><label>Status</label><select name="is_active" defaultValue={booleanOptionValue(modal.is_active, true)}><option value="true">Active</option><option value="false">Inactive</option></select></div>
                 </div>
               </div>
               <div className="admin-modal-footer"><button type="button" className="admin-btn admin-btn-ghost" onClick={() => setModal(null)}>Cancel</button><button type="submit" className="admin-btn admin-btn-primary">Save</button></div>
@@ -1642,7 +1797,7 @@ function AdminHomecareRequests({ toast }: { toast: (m: string, t?: ToastType) =>
 function AdminContactMessages({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchContactMessages)
   const [q, setQ] = useState('')
-  const [viewing, setViewing] = useState<import('./lib/supabase').ContactMessage | null>(null)
+  const [viewing, setViewing] = useState<import('./lib/apiClient').ContactMessage | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   const filtered = data.filter(m => `${m.name} ${m.email} ${m.subject}`.toLowerCase().includes(q.toLowerCase()))
@@ -1701,7 +1856,7 @@ function AdminContactMessages({ toast }: { toast: (m: string, t?: ToastType) => 
 function AdminPartnershipRequests({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchPartnershipRequests)
   const [q, setQ] = useState('')
-  const [viewing, setViewing] = useState<import('./lib/supabase').PartnershipRequest | null>(null)
+  const [viewing, setViewing] = useState<import('./lib/apiClient').PartnershipRequest | null>(null)
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null)
 
   const filtered = data.filter(r => `${r.organization_name} ${r.contact_person} ${r.email}`.toLowerCase().includes(q.toLowerCase()))
@@ -1840,20 +1995,23 @@ function AdminSiteSettings({ toast }: { toast: (m: string, t?: ToastType) => voi
   const [newKey, setNewKey] = useState('')
   const [newVal, setNewVal] = useState('')
 
-  async function save(key: string, raw: string) {
+  async function save(key: string, raw: string): Promise<boolean> {
     try {
       let parsed: Record<string, unknown>
       try { parsed = JSON.parse(raw) } catch { parsed = { value: raw } }
       await upsertSiteSetting(key, parsed)
       toast('Setting saved')
       setEditing(null); reload()
+      return true
     } catch (err: unknown) { toast(err instanceof Error ? err.message : 'Save failed', 'error') }
+    return false
   }
 
   async function addNew() {
     if (!newKey.trim()) return
-    await save(newKey.trim(), newVal || '{}')
-    setNewKey(''); setNewVal('')
+    if (await save(newKey.trim(), newVal || '{}')) {
+      setNewKey(''); setNewVal('')
+    }
   }
 
   return (
@@ -1950,12 +2108,12 @@ export default function Admin() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
   const [unreadCount, setUnreadCount] = useState(0)
-  const { toasts, show: showToast } = useToast()
+  const { toasts, show: showToast, close: closeToast } = useToast()
   const brand = useSiteContent('brand', BRAND_DEFAULTS)
 
   useEffect(() => {
-    if (!supabase) { navigate('/login', { replace: true }); return }
-    const { data: authListener } = supabase.auth.onAuthStateChange(event => {
+    if (!apiClient) { navigate('/login', { replace: true }); return }
+    const { data: authListener } = apiClient.auth.onAuthStateChange((event: string) => {
       if (event === 'SIGNED_OUT') {
         navigate('/login', { replace: true })
       }
@@ -1964,16 +2122,16 @@ export default function Admin() {
       if (!p || !isAdminRole(p.role)) { navigate('/login'); return }
       setProfile(p)
       setAuthChecked(true)
-      if (supabase) {
-        supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null)
-          .then(({ count }) => setUnreadCount(count ?? 0))
+      if (apiClient) {
+        apiClient.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null)
+          .then(({ count }: { count?: number | null }) => setUnreadCount(count ?? 0))
       }
     }).catch(() => navigate('/login', { replace: true }))
     return () => authListener.subscription.unsubscribe()
   }, [navigate])
 
   async function handleLogout() {
-    await supabase?.auth.signOut()
+    await apiClient?.auth.signOut()
     navigate('/login', { replace: true })
   }
 
@@ -2080,9 +2238,6 @@ export default function Admin() {
             <Menu size={18} />
           </button>
           <span className="admin-topbar-title">{currentLabel}</span>
-          <nav className="admin-public-nav" aria-label="Public site navigation">
-            {[['Home', '/'], ['Home Care', '/home-care'], ['Courses', '/courses'], ['Admissions', '/admissions'], ['Enroll', '/admissions/apply'], ['Careers', '/careers'], ['About', '/about'], ['News', '/news'], ['Contact', '/contact']].map(([label, path]) => <Link key={path} to={path}>{label}</Link>)}
-          </nav>
           <div className="admin-search" style={{ flex: 1, maxWidth: 320, position: 'relative' }}>
             <Search size={14} />
             <input
@@ -2132,7 +2287,7 @@ export default function Admin() {
         </main>
       </div>
 
-      <ToastContainer toasts={toasts} onClose={() => {}} />
+      <ToastContainer toasts={toasts} onClose={closeToast} />
     </div>
   )
 }

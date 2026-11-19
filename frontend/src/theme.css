@@ -95,12 +95,17 @@
 /* Careers application form (light card variants) */
 [data-theme="dark"] .career-copy-card{background:#0c2f3a;border-color:var(--line)}
 [data-theme="dark"] .career-copy-card p{color:#a9c4ca}
-[data-theme="dark"] .career-application-panel{background:linear-gradient(180deg,rgba(8,32,41,.5),rgba(8,32,41,.72)),url('https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=88') center/cover no-repeat}
+[data-theme="dark"] .career-application-panel{background:linear-gradient(180deg,rgba(8,32,41,.5),rgba(8,32,41,.72)),var(--site-media-career-application, url('https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=88')) center/cover no-repeat}
 [data-theme="dark"] .career-form-heading{border-bottom-color:var(--line)}
 [data-theme="dark"] .career-form-mark{background:#0e4a52}
 
 /* Enrollment / auth confirmation card (light glass over dark image) */
+.registration-success-message{background:#eaf5ff;border:1px solid #9bc9ed;border-radius:12px;padding:22px;color:#0b5c8a}
+.registration-success-message strong{color:#075985}
+.registration-success-message>span{color:#245b78}
 [data-theme="dark"] .confirmation-card{background:rgba(13,51,65,.96);border-color:var(--line)}
+[data-theme="dark"] .registration-success-message{background:#123d5a;border-color:#2c78a5;color:#d9efff}
+[data-theme="dark"] .registration-success-message strong,[data-theme="dark"] .registration-success-message>span{color:#d9efff}
 [data-theme="dark"] .confirmation-card .success-message{color:var(--ink)}
 [data-theme="dark"] .confirmation-card .success-message strong,[data-theme="dark"] .confirmation-card h1{color:var(--navy)}
 [data-theme="dark"] .confirmation-card .success-message>span{color:var(--muted)}

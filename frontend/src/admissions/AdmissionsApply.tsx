@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Copy, FileText, Search, ShieldCheck, X } from 'lucide-react'
-import { getCurrentProfile, type Profile } from '../lib/supabase'
+import { getCurrentProfile, type Profile } from '../lib/apiClient'
 import FileUploader from '../components/FileUploader'
 import { ProgrammeCard } from './AdmissionsShared'
 import {

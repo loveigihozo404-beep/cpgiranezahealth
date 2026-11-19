@@ -1,22 +1,37 @@
+# Dependencies and build output
 node_modules/
 frontend/node_modules/
-
 dist/
 frontend/dist/
 
+# Environment files and secrets
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/config.local.php
+backend/.verification-admin.secret
+backend/.brevo-outbox-key.dpapi
 
-*.log
+# Backend runtime data
+backend/*.log
+backend/uploads/
 
-# Backup / scratch files that should never be tracked
-*.bak
-
+# Editor settings
 .vscode/
 .idea/
 
+# Backups and temporary files
+*.bak
+
+# OS files
 .DS_Store
 Thumbs.db
+
 # Local verification screenshots
 step*.png

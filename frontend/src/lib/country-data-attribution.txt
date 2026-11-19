@@ -1,0 +1,6 @@
+Country names, ISO codes, flags, and international calling codes in countryOptions.json
+are derived from the world-countries dataset:
+https://github.com/mledoze/countries
+
+The source database is licensed under the Open Data Commons Open Database License
+(ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/

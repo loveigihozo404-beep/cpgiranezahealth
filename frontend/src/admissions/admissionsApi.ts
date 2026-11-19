@@ -1,4 +1,5 @@
-import { supabase, isSupabaseConfigured, getCurrentProfile } from '../lib/supabase'
+import { apiClient, isApiConfigured, getCurrentProfile } from '../lib/apiClient'
+import { MEDIA_DEFAULTS } from '../lib/siteContent'
 import type { UploadedFile } from '../lib/storage'
 
 /**
@@ -28,7 +29,7 @@ export type Programme = {
   image: string
 }
 
-const defaultProgrammeImage = 'https://images.unsplash.com/photo-1576765608866-5b51046452be?auto=format&fit=crop&w=900&q=80'
+const defaultProgrammeImage = MEDIA_DEFAULTS.courseFallback
 
 export const programmeLevelLabels: Record<ProgrammeLevel, string> = {
   UNDERGRADUATE: 'Undergraduate',
@@ -94,11 +95,11 @@ export type ProgrammeCatalogue = {
 
 /** Loads the published programmes shown across the Admissions section. */
 export async function fetchAdmissionsProgrammes(): Promise<ProgrammeCatalogue> {
-  if (!supabase || !isSupabaseConfigured) {
+  if (!apiClient || !isApiConfigured) {
     return { programmes: [], error: 'The programme catalogue is temporarily unavailable. Please contact the admissions office for current programmes.' }
   }
   try {
-    const { data, error } = await supabase
+    const { data, error } = await apiClient
       .from('courses')
       .select('id,slug,title,description,duration,price,image_url,objectives,requirements,category_id,course_categories(name)')
       .eq('is_published', true)
@@ -245,125 +246,47 @@ export type AdmissionSubmissionResult = {
   syncNotice: string | null
 }
 
-/**
- * Submits an application. The record is always kept on this device so the
- * applicant can track it immediately; it is additionally written to the
- * `admission_applications` table when the optional backend migration has
- * been applied to the connected Supabase project.
- */
+/** Applications are successful only after the MySQL API confirms persistence. */
 export async function submitAdmissionApplication(input: AdmissionApplicationInput): Promise<AdmissionSubmissionResult> {
-  const reference = createAdmissionReference()
-  const now = new Date().toISOString()
-  let storage: 'remote' | 'local' = 'local'
-  let syncNotice: string | null = null
-  let userId: string | null = null
-
-  if (supabase && isSupabaseConfigured) {
-    try {
-      const profile = await getCurrentProfile().catch(() => null)
-      userId = profile?.id ?? null
-      const { error } = await supabase.from('admission_applications').insert({
-        reference,
-        user_id: userId,
-        full_name: input.fullName,
-        email: input.email,
-        phone: input.phone,
-        date_of_birth: input.dateOfBirth || null,
-        sex: input.sex || null,
-        nationality: input.nationality || null,
-        residence: input.residence || null,
-        address: input.address || null,
-        education_level: input.educationLevel || null,
-        institution: input.institution || null,
-        graduation_year: input.graduationYear || null,
-        languages: input.languages || null,
-        personal_statement: input.personalStatement || null,
-        first_choice_id: input.firstChoiceId || null,
-        first_choice_title: input.firstChoiceTitle || null,
-        second_choice_id: input.secondChoiceId || null,
-        second_choice_title: input.secondChoiceTitle || null,
-        documents: input.documents,
-        status: 'SUBMITTED',
-      } as never)
-      if (error) {
-        syncNotice = 'Your application is saved on this device. Online tracking will be enabled once the admissions office connects the admissions register.'
-      } else {
-        storage = 'remote'
-      }
-    } catch {
-      syncNotice = 'Your application is saved on this device. Online tracking will be enabled once the admissions office connects the admissions register.'
-    }
-  }
-
+  const profile = await getCurrentProfile().catch(() => null)
+  const { data, error } = await apiClient.from('admission_applications').insert({
+    reference: createAdmissionReference(), user_id: profile?.id ?? null,
+    full_name: input.fullName, email: input.email, phone: input.phone,
+    date_of_birth: input.dateOfBirth || null, sex: input.sex || null,
+    nationality: input.nationality || null, residence: input.residence || null,
+    address: input.address || null, education_level: input.educationLevel || null,
+    institution: input.institution || null, graduation_year: input.graduationYear || null,
+    languages: input.languages || null, personal_statement: input.personalStatement || null,
+    first_choice_id: input.firstChoiceId || null, first_choice_title: input.firstChoiceTitle || null,
+    second_choice_id: input.secondChoiceId || null, second_choice_title: input.secondChoiceTitle || null,
+    documents: input.documents, status: 'SUBMITTED',
+  }).select().single()
+  if (error) throw error
+  if (!data?.reference) throw new Error('The application was not confirmed by the server. Please try again.')
   const record: AdmissionApplicationRecord = {
-    ...input,
-    reference,
-    status: 'SUBMITTED',
-    submittedAt: now,
-    updatedAt: now,
-    storage,
-    userId,
+    ...input, reference: String(data.reference), status: data.status,
+    submittedAt: String(data.submitted_at), updatedAt: String(data.updated_at),
+    storage: 'remote', userId: profile?.id ?? null,
   }
-
-  const records = readLocalRecords().filter((item) => item.reference !== reference)
-  writeLocalRecords([record, ...records])
+  // Cache only a receipt after confirmed persistence; never use it as authoritative status.
+  writeLocalRecords([record, ...readLocalRecords()].slice(0,20))
   clearAdmissionDraft()
-
-  return { record, syncNotice }
+  return { record, syncNotice: null }
 }
-
-/**
- * Looks up an application by reference + email. Prefers the remote lookup
- * function so applicants on any device can track their application, then
- * falls back to records saved in this browser.
- */
 export async function lookupAdmissionApplication(reference: string, email: string): Promise<AdmissionStatusResult | null> {
-  const normalizedReference = reference.trim().toUpperCase()
-  const normalizedEmail = email.trim().toLowerCase()
-  if (!normalizedReference || !normalizedEmail) return null
-
-  if (supabase && isSupabaseConfigured) {
-    try {
-      const { data, error } = await supabase.rpc('lookup_admission_application', {
-        p_reference: normalizedReference,
-        p_email: normalizedEmail,
-      })
-      const row = (data as Array<Record<string, unknown>> | null)?.[0]
-      if (!error && row) {
-        return {
-          reference: String(row.reference ?? normalizedReference),
-          fullName: String(row.full_name ?? ''),
-          status: String(row.status ?? 'SUBMITTED') as AdmissionApplicationStatus,
-          statusNote: row.status_note ? String(row.status_note) : undefined,
-          firstChoiceTitle: row.first_choice_title ? String(row.first_choice_title) : null,
-          secondChoiceTitle: row.second_choice_title ? String(row.second_choice_title) : null,
-          submittedAt: String(row.submitted_at ?? ''),
-          updatedAt: String(row.updated_at ?? row.submitted_at ?? ''),
-          storage: 'remote',
-        }
-      }
-    } catch {
-      // Fall through to the on-device records.
-    }
-  }
-
-  const localRecord = findLocalApplication(normalizedReference, normalizedEmail)
-  if (!localRecord) return null
+  const { data, error } = await apiClient.rpc('lookup_admission_application', {
+    p_reference: reference.trim().toUpperCase(), p_email: email.trim().toLowerCase(),
+  })
+  if (error) throw error
+  const row = data?.[0]
+  if (!row) return null
   return {
-    reference: localRecord.reference,
-    fullName: localRecord.fullName,
-    status: localRecord.status,
-    statusNote: localRecord.statusNote,
-    firstChoiceTitle: localRecord.firstChoiceTitle || null,
-    secondChoiceTitle: localRecord.secondChoiceTitle || null,
-    submittedAt: localRecord.submittedAt,
-    updatedAt: localRecord.updatedAt,
-    storage: 'local',
-    documents: localRecord.documents,
+    reference: String(row.reference), fullName: String(row.full_name),
+    status: row.status, statusNote: row.status_note || undefined,
+    firstChoiceTitle: row.first_choice_title, secondChoiceTitle: row.second_choice_title,
+    submittedAt: String(row.submitted_at), updatedAt: String(row.updated_at), storage: 'remote',
   }
 }
-
-// ── Drafts ─────────────────────────────────────────────────────────────────
 
 export type AdmissionDraft = { data: AdmissionApplicationInput; savedAt: string }
 

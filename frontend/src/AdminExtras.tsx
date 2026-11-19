@@ -11,9 +11,10 @@ import {
   type AdmissionApplication,
   type AdmissionDocument,
 } from './lib/adminHooks'
-import { createPrivateFileUrl, getPublicFileUrl } from './lib/storage'
-import { getErrorMessage } from './lib/supabase'
-import FileUploader from './components/FileUploader'
+import { createPrivateFileUrl } from './lib/storage'
+import { getErrorMessage } from './lib/apiClient'
+import SiteImagePicker from './components/SiteImagePicker'
+import SiteVideoPicker from './components/SiteVideoPicker'
 import {
   ABOUT_DEFAULTS,
   ADMISSIONS_DEFAULTS,
@@ -26,6 +27,8 @@ import {
   HOME_DEFAULTS,
   HOMECARE_DEFAULTS,
   PARTNERS_DEFAULTS,
+  MEDIA_DEFAULTS,
+  MEDIA_ITEMS,
   clearSiteContentCache,
   mergeContent,
   resetSiteContent,
@@ -46,6 +49,29 @@ const ADMISSION_STATUSES: Array<{ value: AdmissionApplication['status']; label: 
 
 export function admissionStatusLabel(status: string): string {
   return ADMISSION_STATUSES.find(s => s.value === status)?.label ?? status.replaceAll('_', ' ')
+}
+
+function MediaEditor({ value, patch }: { value: Record<string, unknown>; patch: (p: Record<string, unknown>) => void }) {
+  return (
+    <>
+      <p className="admin-media-help">Upload photos for shared website images and a video for the public gallery. Uploaded files are saved locally and published when you save this page.</p>
+      <div className="admin-media-grid">
+        {MEDIA_ITEMS.map(item => {
+          const imageUrl = String(value[item.key] ?? '')
+          return (
+            <div className="admin-media-card" key={item.key}>
+              <div className="admin-media-fields">
+                <SiteImagePicker label={item.label} value={imageUrl} onChange={url => patch({ [item.key]: url })} />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="admin-video-card">
+        <SiteVideoPicker value={String(value.galleryVideo ?? '')} onChange={galleryVideo => patch({ galleryVideo })} />
+      </div>
+    </>
+  )
 }
 
 function formatBytes(bytes?: number) {
@@ -111,7 +137,7 @@ export function AdminApplications({ toast, initialQuery = '' }: { toast: Toast; 
         </div>
 
         {loading ? <div className="admin-loading"><div className="admin-spinner" /></div> : error ? (
-          <div className="admin-empty"><p>{error}</p><p style={{ marginTop: 6, fontSize: 12 }}>If the table is missing, run backend/admin_upgrade.sql in the Supabase SQL Editor.</p></div>
+          <div className="admin-empty"><p>{error}</p><p style={{ marginTop: 6, fontSize: 12 }}>If the table is missing, run the additive PHP/MySQL migrations with backend/migrate.php after confirming the configured database.</p></div>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -413,13 +439,14 @@ function Rows<T extends Draft>({ label, rows, onChange, fields, blank, addLabel 
 // ── Website content (CMS) ───────────────────────────────────────────────────
 
 export function AdminWebsiteContent({ toast }: { toast: Toast }) {
-  const { data: settings, loading, reload } = useAdminData(fetchSiteSettings)
+  const { data: settings, loading, error, reload } = useAdminData(fetchSiteSettings)
   const [areaKey, setAreaKey] = useState(CONTENT_AREAS[0].key)
   const area = CONTENT_AREAS.find(a => a.key === areaKey) ?? CONTENT_AREAS[0]
   const stored = settings.find(s => s.key === areaKey)?.value
 
   const defaultsByArea: Record<string, { defaults: Record<string, unknown>; editor: (value: Record<string, unknown>, patch: (p: Record<string, unknown>) => void) => React.ReactNode }> = {
     'content.home': { defaults: HOME_DEFAULTS, editor: (v, p) => <HomeEditor value={v} patch={p} /> },
+    'content.media': { defaults: MEDIA_DEFAULTS, editor: (v, p) => <MediaEditor value={v} patch={p} /> },
     'content.about': { defaults: ABOUT_DEFAULTS, editor: (v, p) => <AboutEditor value={v} patch={p} /> },
     'content.homecare': { defaults: HOMECARE_DEFAULTS, editor: (v, p) => <HomeCareEditor value={v} patch={p} /> },
     'content.admissions': { defaults: ADMISSIONS_DEFAULTS, editor: (v, p) => <AdmissionsEditor value={v} patch={p} /> },
@@ -428,7 +455,7 @@ export function AdminWebsiteContent({ toast }: { toast: Toast }) {
     'content.contact': { defaults: CONTACT_DEFAULTS, editor: (v, p) => <ContactEditor value={v} patch={p} /> },
     'content.faq': { defaults: FAQ_DEFAULTS, editor: (v, p) => <FaqEditor value={v} patch={p} /> },
     'content.footer': { defaults: FOOTER_DEFAULTS, editor: (v, p) => <FooterEditor value={v} patch={p} /> },
-    'brand': { defaults: BRAND_DEFAULTS, editor: (v, p) => <BrandingEditor value={v} patch={p} toast={toast} /> },
+    'brand': { defaults: BRAND_DEFAULTS, editor: (v, p) => <BrandingEditor value={v} patch={p} /> },
   }
   const active = defaultsByArea[area.key]
 
@@ -456,6 +483,11 @@ export function AdminWebsiteContent({ toast }: { toast: Toast }) {
         </div>
         {loading ? (
           <div className="admin-card"><div className="admin-loading"><div className="admin-spinner" /></div></div>
+        ) : error ? (
+          <div className="admin-card admin-empty">
+            <p>Website settings could not be loaded: {error}</p>
+            <button className="admin-btn admin-btn-ghost" onClick={reload}>Retry</button>
+          </div>
         ) : (
           <ContentEditor key={areaKey} area={area} defaults={active.defaults} stored={stored} toast={toast} onSaved={reload} editor={active.editor} />
         )}
@@ -502,7 +534,10 @@ function ContentEditor({ area, defaults, stored, toast, onSaved, editor }: {
       onSaved()
     } catch (err: unknown) {
       console.error(`[admin] "${area.key}" restore failed:`, err)
-      toast(getErrorMessage(err, 'Restore failed'), 'error')
+      const message = getErrorMessage(err, 'Restore defaults failed.')
+      toast(message.includes('DELETE_DISABLED')
+        ? 'Restore defaults is unavailable because permanent deletion is disabled. Saved content was not changed.'
+        : message, 'error')
     }
   }
 
@@ -543,7 +578,7 @@ function HomeEditor({ value, patch }: { value: Record<string, unknown>; patch: (
   return (
     <div className="admin-form-grid">
       <Field label="Hero eyebrow" value={v.heroEyebrow} onChange={x => patch({ heroEyebrow: x })} />
-      <Field label="Hero image URL" value={v.heroImage} onChange={x => patch({ heroImage: x })} />
+      <SiteImagePicker label="Home hero image" value={v.heroImage} onChange={heroImage => patch({ heroImage })} />
       <Area label="Hero title" value={v.heroTitle} onChange={x => patch({ heroTitle: x })} />
       <Area label="Hero description" value={v.heroText} onChange={x => patch({ heroText: x })} />
       <Field label="Primary button label" value={v.primaryCtaLabel} onChange={x => patch({ primaryCtaLabel: x })} />
@@ -562,7 +597,7 @@ function AboutEditor({ value, patch }: { value: Record<string, unknown>; patch: 
     <div className="admin-form-grid">
       <Field label="Eyebrow" value={v.eyebrow} onChange={x => patch({ eyebrow: x })} />
       <Field label="Page title" value={v.title} onChange={x => patch({ title: x })} />
-      <Field label="Header image URL" value={v.image} onChange={x => patch({ image: x })} placeholder="https://…" />
+      <SiteImagePicker label="About page image" value={v.image} onChange={image => patch({ image })} />
       <Area label="Introduction" value={v.text} onChange={x => patch({ text: x })} />
       <Area label="Mission" value={v.mission} onChange={x => patch({ mission: x })} rows={2} />
       <Area label="Vision" value={v.vision} onChange={x => patch({ vision: x })} rows={2} />
@@ -678,38 +713,13 @@ function FooterEditor({ value, patch }: { value: Record<string, unknown>; patch:
   )
 }
 
-function BrandingEditor({ value, patch, toast }: { value: Record<string, unknown>; patch: (p: Record<string, unknown>) => void; toast: Toast }) {
+function BrandingEditor({ value, patch }: { value: Record<string, unknown>; patch: (p: Record<string, unknown>) => void }) {
   const v = value as unknown as import('./lib/siteContent').BrandContent
   return (
     <div className="admin-form-grid single">
       <div className="admin-field admin-field-full">
-        <label>Official logo</label>
-        {v.logoUrl ? (
-          <div style={{ background: 'rgba(255,255,255,.9)', borderRadius: 10, padding: 14, display: 'flex', alignItems: 'center', gap: 16 }}>
-            <img src={v.logoUrl} alt="Current logo" style={{ height: 44, maxWidth: 200, objectFit: 'contain' }} />
-            <button type="button" className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => patch({ logoUrl: '' })}><Trash2 size={12} /> Remove logo</button>
-          </div>
-        ) : <p style={{ color: '#5a7a86', fontSize: 12, margin: 0 }}>No logo uploaded — the website and admin portal currently show the built-in health mark. Upload the official logo below.</p>}
-      </div>
-      <div className="admin-field admin-field-full">
-        <label>Upload logo (PNG, JPG, WebP or SVG · up to 2 MB)</label>
-        <FileUploader
-          bucket="gallery"
-          pathPrefix="brand"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml"
-          maxBytes={2 * 1024 * 1024}
-          label="Upload logo"
-          value={v.logoUrl ? { path: v.logoUrl, name: 'Current logo', type: 'image', size: 0 } : null}
-          onUploaded={file => {
-            try {
-              patch({ logoUrl: getPublicFileUrl('gallery', file.path) })
-              toast('Logo uploaded — press “Save changes” to publish it')
-            } catch (err: unknown) {
-              toast(getErrorMessage(err, 'Could not prepare the logo URL'), 'error')
-            }
-          }}
-        />
-        <span style={{ color: '#5a7a86', fontSize: 11 }}>The logo keeps its aspect ratio everywhere it appears (header, sign-in, footer and admin portal). A wide or square transparent PNG works best.</span>
+        <SiteImagePicker label="Official logo" value={v.logoUrl} onChange={logoUrl => patch({ logoUrl })} />
+        <span style={{ color: '#5a7a86', fontSize: 11 }}>A wide or square transparent PNG works best. Save changes to publish it across the header, sign-in page, footer and admin portal.</span>
       </div>
     </div>
   )

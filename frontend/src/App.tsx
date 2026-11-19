@@ -1,13 +1,12 @@
-function HomeEmergency() { const home = useSiteContent('content.home', HOME_DEFAULTS); return <><section className="home-emergency-hero"><div className="container home-emergency-grid"><div className="home-emergency-copy"><div className="eyebrow"><span className="eyebrow-dot" /> {home.heroEyebrow}</div><h1>{home.heroTitle}</h1><p>{home.heroText}</p><div className="hero-actions"><Link className="button button-primary" to={home.primaryCtaHref}>{home.primaryCtaLabel} <ArrowRight size={17} /></Link><Link className="button button-light" to={home.secondaryCtaHref}>{home.secondaryCtaLabel} <MessageCircle size={16} /></Link></div><div className="home-trust-row"><span><CheckCircle2 size={17} /> Practice-led learning</span><span><ShieldCheck size={17} /> Safety-first care</span></div></div><div className="home-emergency-image"><img src={home.heroImage} alt="Doctors providing emergency first aid to a patient" /><div className="home-emergency-badge"><HeartPulse size={18} /><span><strong>{home.badgeTitle}</strong><small>{home.badgeText}</small></span></div></div></div></section><section className="home-stat-strip"><div className="container home-stat-grid"><div><strong>24/7</strong><span>Emergency mindset</span></div><div><strong>4</strong><span>Learning pathways</span></div><div><strong>1:1</strong><span>Human-centred support</span></div><div><strong>CarePath Training Institute</strong><span>Care with purpose</span></div></div></section><section className="section home-response-section"><div className="container"><SectionHeading eyebrow="Care in action" title="Prepared people make safer communities." text="From a first response to continued recovery, our work connects practical skills with compassionate decisions." /><div className="home-story-grid"><article className="home-story-card home-story-wide"><img src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=88" alt="Healthcare professionals assisting a patient in a hospital" /><div><span className="kicker">Emergency response</span><h3>Training for the first critical minutes.</h3><p>Learn how to assess, respond and communicate clearly when someone needs immediate help.</p><Link className="card-link" to="/courses/advanced-first-aid">Explore first aid <ArrowRight size={15} /></Link></div></article><article className="home-story-card"><img src="https://images.unsplash.com/photo-1559757175-0eb30cd8c063?auto=format&fit=crop&w=800&q=88" alt="Doctor listening to a patient" /><div><span className="kicker">Dignified support</span><h3>Care that sees the person.</h3><p>Support for families, patients and care professionals at every stage.</p><Link className="card-link" to="/home-care">Explore home care <ArrowRight size={15} /></Link></div></article><article className="home-story-card"><img src="https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=800&q=88" alt="Doctor preparing medical equipment" /><div><span className="kicker">Clinical confidence</span><h3>Skills you can carry forward.</h3><p>Build reliable habits through guided, practice-led learning.</p><Link className="card-link" to="/courses">View programs <ArrowRight size={15} /></Link></div></article></div></div></section><section className="home-hospital-band"><div className="container home-hospital-inner"><div><div className="eyebrow">First Aid Emergency Hospital</div><h2>Clear roles. Fast response. Better outcomes.</h2><p>A professional visual home for emergency readiness, healthcare training and the people who need help first.</p></div><Link className="button button-primary" to="/contact">Connect with CarePath Training Institute <ArrowRight size={17} /></Link></div></section><CTA /></> }
+function HomeEmergency() { const home = useSiteContent('content.home', HOME_DEFAULTS); const media = useSiteContent('content.media', MEDIA_DEFAULTS); return <><section className="home-emergency-hero"><div className="container home-emergency-grid"><div className="home-emergency-copy"><div className="eyebrow"><span className="eyebrow-dot" /> {home.heroEyebrow}</div><h1>{home.heroTitle}</h1><p>{home.heroText}</p><div className="hero-actions"><Link className="button button-primary" to={home.primaryCtaHref}>{home.primaryCtaLabel} <ArrowRight size={17} /></Link><Link className="button button-light" to={home.secondaryCtaHref}>{home.secondaryCtaLabel} <MessageCircle size={16} /></Link></div><div className="home-trust-row"><span><CheckCircle2 size={17} /> Practice-led learning</span><span><ShieldCheck size={17} /> Safety-first care</span></div></div><div className="home-emergency-image"><img src={home.heroImage} alt="Doctors providing emergency first aid to a patient" /><div className="home-emergency-badge"><HeartPulse size={18} /><span><strong>{home.badgeTitle}</strong><small>{home.badgeText}</small></span></div></div></div></section><section className="home-stat-strip"><div className="container home-stat-grid"><div><strong>24/7</strong><span>Emergency mindset</span></div><div><strong>4</strong><span>Learning pathways</span></div><div><strong>1:1</strong><span>Human-centred support</span></div><div><strong>CarePath Training Institute</strong><span>Care with purpose</span></div></div></section><section className="section home-response-section"><div className="container"><SectionHeading eyebrow="Care in action" title="Prepared people make safer communities." text="From a first response to continued recovery, our work connects practical skills with compassionate decisions." /><div className="home-story-grid"><article className="home-story-card home-story-wide"><img src={media.homeStoryEmergency} alt="Healthcare professionals assisting a patient in a hospital" /><div><span className="kicker">Emergency response</span><h3>Training for the first critical minutes.</h3><p>Learn how to assess, respond and communicate clearly when someone needs immediate help.</p><Link className="card-link" to="/courses/advanced-first-aid">Explore first aid <ArrowRight size={15} /></Link></div></article><article className="home-story-card"><img src={media.homeStoryCare} alt="Doctor listening to a patient" /><div><span className="kicker">Dignified support</span><h3>Care that sees the person.</h3><p>Support for families, patients and care professionals at every stage.</p><Link className="card-link" to="/home-care">Explore home care <ArrowRight size={15} /></Link></div></article><article className="home-story-card"><img src={media.homeStorySkills} alt="Doctor preparing medical equipment" /><div><span className="kicker">Clinical confidence</span><h3>Skills you can carry forward.</h3><p>Build reliable habits through guided, practice-led learning.</p><Link className="card-link" to="/courses">View programs <ArrowRight size={15} /></Link></div></article></div></div></section><section className="home-hospital-band"><div className="container home-hospital-inner"><div><div className="eyebrow">First Aid Emergency Hospital</div><h2>Clear roles. Fast response. Better outcomes.</h2><p>A professional visual home for emergency readiness, healthcare training and the people who need help first.</p></div><Link className="button button-primary" to="/contact">Connect with CarePath Training Institute <ArrowRight size={17} /></Link></div></section><CTA /></> }
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, Award, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Clock3, Compass, FileText, HeartPulse, Home as HomeIcon, LayoutDashboard, LogOut, Mail, Menu, MessageCircle, Phone, Search, Settings, ShieldCheck, Stethoscope, Target, UserRound, Users, X } from 'lucide-react'
+import { ArrowRight, Award, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Clock3, Compass, Download, Eye, FileText, HeartPulse, Home as HomeIcon, LayoutDashboard, LogOut, Mail, Menu, MessageCircle, Phone, Search, Settings, ShieldCheck, Stethoscope, Target, UserRound, Users, X } from 'lucide-react'
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp, FaXTwitter } from 'react-icons/fa6'
-import worldCountries from 'world-countries'
-import { ensureStudentProfile, isAdminRole, isSupabaseConfigured, supabase, getCurrentProfile, getProfileByUserId, type Profile } from './lib/supabase'
-import AdminPortal from './AdminPortal'
+import { isAdminRole, isApiConfigured, apiClient, fetchCourseMaterialFile, getCourseMaterialInfo, getCurrentProfile, getProfileByUserId, type CourseMaterialInfo, type Profile } from './lib/apiClient'
 import { PasswordField } from './components/PasswordField'
+import GoogleSignInButton from './components/GoogleSignInButton'
 import FileUploader from './components/FileUploader'
 import AiAssistant from './components/AiAssistant'
 import { ThemeToggle } from './components/ThemeToggle'
@@ -17,35 +16,37 @@ import { AdmissionsLanding, AdmissionsPostgraduate, AdmissionsUndergraduate } fr
 import { AdmissionsEntryRequirements, AdmissionsFAQPage, AdmissionsHowToApply, AdmissionsImportantDates } from './admissions/AdmissionsInfo'
 import AdmissionsApply from './admissions/AdmissionsApply'
 import AdmissionsStatus from './admissions/AdmissionsStatus'
-import { HOME_DEFAULTS, ABOUT_DEFAULTS, HOMECARE_DEFAULTS, CONTACT_DEFAULTS, FOOTER_DEFAULTS, FAQ_DEFAULTS, ENROLL_DEFAULTS, PARTNERS_DEFAULTS, BRAND_DEFAULTS, useSiteContent, type ContactContent } from './lib/siteContent'
+import './course-download.css'
+import { HOME_DEFAULTS, ABOUT_DEFAULTS, HOMECARE_DEFAULTS, CONTACT_DEFAULTS, FOOTER_DEFAULTS, FAQ_DEFAULTS, ENROLL_DEFAULTS, PARTNERS_DEFAULTS, BRAND_DEFAULTS, MEDIA_DEFAULTS, useSiteContent, type ContactContent, type MediaContent } from './lib/siteContent'
+
+const AdminPortal = lazy(() => import('./AdminPortal'))
 
 type Course = { id: string | number; slug: string; title: string; category: string; description: string; duration: string; price: string; image: string; featured?: boolean; seats: number }
 
-const defaultCourseImage = 'https://images.unsplash.com/photo-1576765608866-5b51046452be?auto=format&fit=crop&w=900&q=80'
+const defaultCourseImage = MEDIA_DEFAULTS.courseFallback
 
-type CountryOption = { code: string; name: string; dialCode: string; flag: string; searchText: string }
-
-const getCountryDialCode = (country: (typeof worldCountries)[number]) => {
-  if (!country.idd.root) return ''
-  if (!country.idd.suffixes.length || country.cca2 === 'US' || country.cca2 === 'CA' || country.idd.root === '+7') return country.idd.root
-  return `${country.idd.root}${country.idd.suffixes[0]}`
+function siteMediaStyles(media: MediaContent): CSSProperties {
+  const styles = Object.fromEntries(
+    Object.entries(media).map(([key, value]) => {
+      const cssKey = `--site-media-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`
+      if (!value.trim()) return [cssKey, 'none']
+      try {
+        const url = new URL(value, window.location.origin)
+        if (!['http:', 'https:'].includes(url.protocol) || value.trim().startsWith('//')) return [cssKey, 'none']
+        const safeUrl = url.href.replace(/["'()\\]/g, character => encodeURIComponent(character))
+        return [cssKey, `url("${safeUrl}")`]
+      } catch {
+        return [cssKey, 'none']
+      }
+    }),
+  )
+  return styles as CSSProperties
 }
 
-const countryOptions: CountryOption[] = worldCountries
-  .map((country) => {
-    const name = country.cca2 === 'CD' ? 'DR Congo' : country.name.common
-    const dialCode = getCountryDialCode(country)
-    return {
-      code: country.cca2,
-      name,
-      dialCode,
-      flag: country.flag,
-      searchText: [name, country.name.common, country.name.official, country.cca2, country.cca3, dialCode, ...country.altSpellings].join(' ').toLowerCase(),
-    }
-  })
-  .sort((first, second) => first.name.localeCompare(second.name))
+type CountryOption = { code: string; name: string; dialCode: string; flag: string; searchText: string }
+const defaultCountry: CountryOption = { code: 'RW', name: 'Rwanda', dialCode: '+250', flag: '🇷🇼', searchText: 'rwanda rw rwa +250 republic of rwanda' }
 
-const searchCountryOptions = (query: string) => {
+const searchCountryOptions = (query: string, countryOptions: CountryOption[]) => {
   const normalizedQuery = query.trim().toLowerCase()
   if (!normalizedQuery) return countryOptions
   const score = (country: CountryOption) => {
@@ -55,8 +56,6 @@ const searchCountryOptions = (query: string) => {
   }
   return countryOptions.filter((country) => country.searchText.includes(normalizedQuery)).sort((first, second) => score(first) - score(second) || first.name.localeCompare(second.name))
 }
-
-const defaultCountry = countryOptions.find((country) => country.code === 'RW') ?? countryOptions[0]
 
 const formatLocalPhoneNumber = (value: string) => {
   const digits = value.replace(/\D/g, '').slice(0, 12)
@@ -75,12 +74,20 @@ function courseCategoryLabel(course: { category?: string; category_id?: string |
   return course.category || course.course_categories?.name || 'Learning program'
 }
 
+type PublicCourseRow = Pick<Course, 'id' | 'slug' | 'title' | 'description' | 'duration' | 'price'> & {
+  category?: string
+  category_id?: string | null
+  course_categories?: { name?: string | null; slug?: string | null } | null
+  image_url?: string | null
+  is_featured?: boolean | number
+}
+
 async function fetchPublishedPublicCourses(): Promise<Course[]> {
-  if (!supabase || !isSupabaseConfigured) {
-    throw new Error('Supabase is not configured. Add your project URL and anon key to load public courses.')
+  if (!apiClient || !isApiConfigured) {
+    throw new Error('The PHP API is unavailable. Check the backend URL configuration.')
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await apiClient
     .from('courses')
     .select('id,title,slug,description,duration,price,image_url,is_featured,is_published,category_id,course_categories(name,slug)')
     .eq('is_published', true)
@@ -88,11 +95,11 @@ async function fetchPublishedPublicCourses(): Promise<Course[]> {
 
   if (error) throw error
 
-  return (data ?? []).map((course) => ({
+  return ((data ?? []) as PublicCourseRow[]).map((course) => ({
     id: course.id,
     slug: course.slug,
     title: course.title,
-    category: courseCategoryLabel(course as { category?: string; category_id?: string | null; course_categories?: { name?: string | null } | null }),
+    category: courseCategoryLabel(course),
     description: course.description,
     duration: course.duration,
     price: `RWF ${Number(course.price ?? 0).toLocaleString()}`,
@@ -103,14 +110,14 @@ async function fetchPublishedPublicCourses(): Promise<Course[]> {
 }
 
 async function fetchPublishedPublicCourse(slug: string): Promise<Course | null> {
-  if (!supabase || !isSupabaseConfigured) {
-    throw new Error('Supabase is not configured. Add your project URL and anon key to load the course details.')
+  if (!apiClient || !isApiConfigured) {
+    throw new Error('The PHP API is unavailable. Check the backend URL configuration.')
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await apiClient
     .from('courses')
     .select('id,title,slug,description,duration,price,image_url,is_featured,is_published,category_id,course_categories(name,slug)')
-    .eq('slug', slug)
+    .eq('slug', slug.replace(/-+$/, ''))
     .eq('is_published', true)
     .maybeSingle()
 
@@ -140,6 +147,7 @@ function SiteLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [admissionsOpen, setAdmissionsOpen] = useState(false)
   const brand = useSiteContent('brand', BRAND_DEFAULTS)
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   const location = useLocation()
   const links = [['Home', '/'], ['Home Care', '/home-care'], ['Courses', '/courses'], ['Enroll', '/register'], ['Careers', '/careers'], ['About', '/about'], ['News', '/news'], ['Contact', '/contact']]
   const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`)
@@ -156,8 +164,9 @@ function SiteLayout() {
     document.addEventListener('pointerdown', handlePointerDown)
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [admissionsOpen])
-  return <div className={`app-shell ${location.pathname.startsWith('/admin') ? 'admin-site-shell' : ''}`}>
-    <header className="topbar"><div className="container nav-wrap">
+  const isAdminRoute = location.pathname.startsWith('/admin')
+  return <div className={`app-shell ${isAdminRoute ? 'admin-site-shell' : ''}`} style={siteMediaStyles(media)}>
+    {!isAdminRoute && <header className="topbar"><div className="container nav-wrap">
       <Link to="/" className="brand" onClick={closeMenus}>{brand.logoUrl ? <img className="brand-logo-img" src={brand.logoUrl} alt="CarePath Training Institute" /> : <span className="brand-mark"><HeartPulse size={21} /></span>}<span>CarePath Training Institute</span></Link>
       <nav className={`main-nav ${menuOpen ? 'open' : ''}`}>{links.map(([label, path]) => <Fragment key={path}>
         <Link className={isActive(path) ? 'active' : ''} to={path} onClick={closeMenus}>{label}</Link>
@@ -168,7 +177,7 @@ function SiteLayout() {
       </Fragment>)}</nav>
       <ThemeToggle />
       <button className="icon-button menu-button" aria-label="Toggle navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
-    </div></header>
+    </div></header>}
     <main><Routes><Route path="/" element={<HomeEmergency />} /><Route path="/about" element={<About />} /><Route path="/vision" element={<InfoPage eyebrow="Our direction" title="A healthier future is built through capable people." text="We are shaping a culture where practical competence and compassionate care grow together." />} /><Route path="/values" element={<InfoPage eyebrow="What guides us" title="Care with clarity. Learning with purpose." text="Respect, safety, accountability and community impact guide every learning experience." />} /><Route path="/courses" element={<Courses />} /><Route path="/courses/:slug" element={<CourseDetail />} /><Route path="/home-care" element={<HomeCare />} /><Route path="/careers" element={<Careers />} /><Route path="/careers/:slug" element={<JobDetail />} /><Route path="/news" element={<News />} /><Route path="/news/:slug" element={<Article />} /><Route path="/gallery" element={<Gallery />} /><Route path="/contact" element={<Contact />} /><Route path="/faq" element={<FAQ />} /><Route path="/partnership" element={<Partnership />} /><Route path="/verify-certificate" element={<VerifyCertificate />} /><Route path="/admissions" element={<AdmissionsLanding />} /><Route path="/admissions/undergraduate" element={<AdmissionsUndergraduate />} /><Route path="/admissions/postgraduate" element={<AdmissionsPostgraduate />} /><Route path="/admissions/entry-requirements" element={<AdmissionsEntryRequirements />} /><Route path="/admissions/how-to-apply" element={<AdmissionsHowToApply />} /><Route path="/admissions/important-dates" element={<AdmissionsImportantDates />} /><Route path="/admissions/faq" element={<AdmissionsFAQPage />} /><Route path="/admissions/apply" element={<AdmissionsApply />} /><Route path="/admissions/status" element={<AdmissionsStatus />} /><Route path="/login" element={<AuthFlow mode="login" />} /><Route path="/register" element={<AuthFlow mode="register" />} /><Route path="/forgot-password" element={<AuthFlow mode="forgot" />} /><Route path="/reset-password" element={<ResetPassword />} /><Route path="/verify-email" element={<VerifyEmail />} /><Route path="/dashboard/*" element={<Dashboard />} /><Route path="/admin" element={<Admin />} /><Route path="*" element={<NotFound />} /></Routes></main>
     <SocialLinks /><Footer />
     <AiAssistant />
@@ -176,7 +185,45 @@ function SiteLayout() {
 }
 
 function SectionHeading({ eyebrow, title, text, link, href }: { eyebrow: string; title: string; text: string; link?: string; href?: string }) { return <div className="section-heading"><div><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{text}</p></div>{link && href && <Link className="text-link heading-link" to={href}>{link} <ArrowRight size={16} /></Link>}</div> }
-function CourseCard({ course }: { course: Course }) { return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><Link className="card-link" to={`/courses/${course.slug}`}>View program <ArrowRight size={15} /></Link></div></article> }
+function CourseCard({ course }: { course: Course }) {
+  const [material, setMaterial] = useState<CourseMaterialInfo | null>(null)
+  const [materialCheckFailed, setMaterialCheckFailed] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setMaterial(null)
+    setMaterialCheckFailed(false)
+    setDownloadError('')
+    getCourseMaterialInfo(course.slug)
+      .then(info => { if (active) setMaterial(info) })
+      .catch(() => { if (active) setMaterialCheckFailed(true) })
+    return () => { active = false }
+  }, [course.slug])
+
+  async function downloadCourse() {
+    setDownloading(true)
+    setDownloadError('')
+    try {
+      const file = await fetchCourseMaterialFile(course.slug, true)
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = material?.name || `${course.slug}-course-material`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (error: unknown) {
+      setDownloadError(error instanceof Error ? error.message : 'Course document could not be downloaded. Please try again.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/courses/${course.slug}`}>View program <ArrowRight size={15} /></Link>{material?.available && <button type="button" className="button button-primary course-download-button" disabled={downloading} onClick={downloadCourse}><Download size={15} /> {downloading ? 'Preparing...' : 'Download Course'}</button>}</div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
+}
 function About() { const about = useSiteContent('content.about', ABOUT_DEFAULTS); return <><InfoPage eyebrow={about.eyebrow} title={about.title} text={about.text} image={about.image || undefined} values={about.values} />{(about.mission || about.vision) && <section className="section"><div className="container"><div className="about-mv-grid">{about.mission && <article className="about-mv-card"><span className="about-mv-icon"><Compass size={24} /></span><h3>Our mission</h3><p>{about.mission}</p></article>}{about.vision && <article className="about-mv-card"><span className="about-mv-icon"><Target size={24} /></span><h3>Our vision</h3><p>{about.vision}</p></article>}</div></div></section>}{about.leadership.length > 0 && <section className="section soft"><div className="container"><div className="section-heading"><div><div className="eyebrow">Leadership &amp; team</div><h2>The people guiding our care.</h2></div></div><div className="leadership-grid">{about.leadership.map((person) => <div className="leadership-card" key={person.name}><span className="leadership-avatar"><UserRound size={22} /></span><strong>{person.name}</strong><small>{person.role}</small></div>)}</div></div></section>}</> }
 function InfoPage({ eyebrow, title, text, image, values }: { eyebrow: string; title: string; text: string; image?: string; values?: Array<{ title: string; text: string }> }) { const valueIcons = [Stethoscope, HeartPulse, Award]; const items = values && values.length ? values : [{ title: 'Practical excellence', text: 'Learning designed around confident decisions, clear communication and safe routines.' }, { title: 'Human at the centre', text: 'Every learner, client and family deserves patience, dignity and respect.' }, { title: 'Visible progress', text: 'Trackable learning pathways that help people keep moving forward.' }]; return <PageIntro eyebrow={eyebrow} title={title} text={text}>{image && <img className="wide-page-image" src={image} alt="Healthcare learning in practice" />}<div className="values-grid">{items.map((value, i) => { const Icon = valueIcons[i % valueIcons.length]; return <div key={value.title}><Icon /><h3>{value.title}</h3><p>{value.text}</p></div> })}</div></PageIntro> }
 function PageIntro({ eyebrow, title, text, children, variant = '' }: { eyebrow: string; title: string; text: string; children?: React.ReactNode; variant?: string }) { return <section className={`page-intro ${variant}`}><div className="container narrow"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p className="lead">{text}</p>{children}</div></section> }
@@ -247,31 +294,112 @@ function CourseDetail() {
   const { slug = '' } = useParams()
   const [course, setCourse] = useState<Course | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [material, setMaterial] = useState<CourseMaterialInfo | null>(null)
+  const [materialLoading, setMaterialLoading] = useState(true)
+  const [materialError, setMaterialError] = useState('')
+  const [materialAction, setMaterialAction] = useState<'view' | 'download' | null>(null)
+  const [previewUrl, setPreviewUrl] = useState('')
 
   useEffect(() => {
     let active = true
-    fetchPublishedPublicCourse(slug).then(result => {
-      if (active) setCourse(result)
+    setLoading(true)
+    setLoadError('')
+    setCourse(null)
+    setMaterial(null)
+    setMaterialError('')
+    setMaterialLoading(true)
+    setPreviewUrl('')
+    fetchPublishedPublicCourse(slug).then(async result => {
+      if (!active) return
+      setCourse(result)
+      if (result) {
+        try {
+          const info = await getCourseMaterialInfo(result.slug)
+          if (active) setMaterial(info)
+        } catch {
+          if (active) setMaterialError('Course material status could not be checked. Please try again later.')
+        } finally {
+          if (active) setMaterialLoading(false)
+        }
+      } else {
+        setMaterialLoading(false)
+      }
+    }).catch((error: unknown) => {
+      if (active) setLoadError(error instanceof Error ? error.message : 'Course details could not be loaded.')
     }).finally(() => {
       if (active) setLoading(false)
     })
     return () => { active = false }
   }, [slug])
 
-  if (loading) return <section className="page-intro"><div className="container narrow"><p>Loading program details…</p></div></section>
+  useEffect(() => {
+    if (!previewUrl) return
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [previewUrl])
+
+  async function openCourseMaterial(action: 'view' | 'download') {
+    setMaterialAction(action)
+    setMaterialError('')
+    try {
+      const blob = await fetchCourseMaterialFile(slug, action === 'download')
+      const url = URL.createObjectURL(blob)
+      if (action === 'view') {
+        setPreviewUrl(url)
+      } else {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = material?.name || 'course-material'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      }
+    } catch (error: unknown) {
+      setMaterialError(error instanceof Error ? error.message : 'Course material could not be opened.')
+    } finally {
+      setMaterialAction(null)
+    }
+  }
+
+  if (loading) return <section className="page-intro"><div className="container narrow"><p>Loading program details...</p></div></section>
+  if (loadError) return <section className="page-intro"><div className="container narrow"><p role="alert">{loadError}</p></div></section>
   if (!course) return <NotFound />
 
-  return <><section className="detail-hero"><div className="container detail-grid"><div><span className="kicker">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-stats"><span><Clock3 /> {course.duration}</span><span><Users /> {course.seats || '—'} seats</span><span><Award /> Certificate</span></div><Link className="button button-primary" to="/register">Start enrollment <ArrowRight size={16} /></Link></div></div></section><section className="section"><div className="container content-grid"><div><div className="eyebrow">What you will learn</div><h2>Practical knowledge, clearly taught.</h2><p>Work through guided instruction, scenarios and reflection designed to help you use new skills responsibly. Course content and schedules are managed by your CarePath Training Institute team.</p><ul className="check-list"><li><CheckCircle2 /> Core principles and safe practice</li><li><CheckCircle2 /> Guided scenario-based learning</li><li><CheckCircle2 /> Completion certificate pathway</li></ul></div><aside className="info-panel"><span className="kicker">Program details</span><div><small>Investment</small><strong>{course.price}</strong></div><div><small>Next schedule</small><strong>Available soon</strong></div><div><small>Location</small><strong>Kigali / Online</strong></div><Link className="button button-dark full" to="/contact">Ask a question</Link></aside></div></section></>
+  return <>
+    <section className="detail-hero"><div className="container detail-grid"><div><span className="kicker">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-stats"><span><Clock3 /> {course.duration}</span><span><Users /> {course.seats || '--'} seats</span><span><Award /> Certificate</span></div><Link className="button button-primary" to="/register">Start enrollment <ArrowRight size={16} /></Link></div></div></section>
+    <section className="section"><div className="container content-grid">
+      <div>
+        <div className="eyebrow">What you will learn</div><h2>Practical knowledge, clearly taught.</h2><p>Work through guided instruction, scenarios and reflection designed to help you use new skills responsibly. Course content and schedules are managed by your CarePath Training Institute team.</p>
+        <ul className="check-list"><li><CheckCircle2 /> Core principles and safe practice</li><li><CheckCircle2 /> Guided scenario-based learning</li><li><CheckCircle2 /> Completion certificate pathway</li></ul>
+        {(materialLoading || material?.available || material?.restricted || materialError) && <section className="info-panel course-material-panel" aria-label="Course materials">
+          <span className="kicker">Course materials</span>
+          {materialLoading && <p>Checking course materials...</p>}
+          {!materialLoading && material?.restricted && <p>These materials are available to enrolled learners.</p>}
+          {!materialLoading && material?.available && <>
+            <p><strong>{material.name}</strong><br /><small>{material.type || 'File'} · {Number(material.size || 0).toLocaleString()} bytes</small></p>
+            <div className="hero-actions">
+              {material.canPreview && <button type="button" className="button button-light" disabled={materialAction !== null} onClick={() => openCourseMaterial('view')}><Eye size={16} /> {materialAction === 'view' ? 'Opening...' : 'Read PDF'}</button>}
+              <button type="button" className="button button-primary" disabled={materialAction !== null} onClick={() => openCourseMaterial('download')}><Download size={16} /> {materialAction === 'download' ? 'Preparing...' : 'Download'}</button>
+            </div>
+          </>}
+          {materialError && <p role="alert">{materialError}</p>}
+          {previewUrl && <div style={{ marginTop: 16 }}><button type="button" className="button button-light" onClick={() => setPreviewUrl('')}><X size={15} /> Close PDF</button><iframe title={`${material?.name || 'Course material'} preview`} src={previewUrl} style={{ display: 'block', width: '100%', minHeight: 620, marginTop: 12, border: '1px solid #d7e2e6', borderRadius: 8 }} /></div>}
+        </section>}
+      </div>
+      <aside className="info-panel"><span className="kicker">Program details</span><div><small>Investment</small><strong>{course.price}</strong></div><div><small>Next schedule</small><strong>Available soon</strong></div><div><small>Location</small><strong>Kigali / Online</strong></div><Link className="button button-dark full" to="/contact">Ask a question</Link></aside>
+    </div></section>
+  </>
 }
 async function insertPublicRecord(table: 'homecare_requests' | 'contact_messages' | 'partnership_requests', payload: Record<string, string>) {
-  if (!supabase || !isSupabaseConfigured) throw new Error('This service is temporarily unavailable. Please try again later.')
-  const { error } = await supabase.from(table).insert(payload as never)
+  if (!apiClient || !isApiConfigured) throw new Error('This service is temporarily unavailable. Please try again later.')
+  const { error } = await apiClient.from(table).insert(payload as never)
   if (error) throw error
 }
 type HomeCareServiceItem = { id: string; name: string; description: string }
 async function fetchActiveHomecareServices(): Promise<HomeCareServiceItem[]> {
-  if (!supabase || !isSupabaseConfigured) return []
-  const { data, error } = await supabase.from('homecare_services').select('id, name, description').eq('is_active', true).order('name')
+  if (!apiClient || !isApiConfigured) return []
+  const { data, error } = await apiClient.from('homecare_services').select('id, name, description').eq('is_active', true).order('name')
   if (error) return []
   return ((data as HomeCareServiceItem[] | null) ?? []).map((row) => ({ id: row.id, name: row.name, description: row.description }))
 }
@@ -290,17 +418,19 @@ const careerRoles: CareerItem[] = [
   { slug: 'job-3', title: 'Community Outreach Associate', department: 'Community', location: 'Kigali', employment_type: 'Full time', summary: 'Build trusted relationships that connect communities with better care.', heading: 'Bring useful health learning closer to people.', description: 'Develop community relationships, support outreach events and help more people discover practical training and home-care support.', requirements: ['A confident communicator', 'Community insight and initiative', 'A strong commitment to respectful service'] }
 ]
 async function fetchPublishedCareers(): Promise<CareerItem[]> {
-  if (!supabase || !isSupabaseConfigured) return []
-  const { data, error } = await supabase.from('careers').select('slug, job_title, department, location, employment_type, description, requirements').eq('is_published', true).order('created_at')
+  if (!apiClient || !isApiConfigured) return []
+  const { data, error } = await apiClient.from('careers').select('slug, job_title, department, location, employment_type, description, requirements').eq('is_published', true).order('created_at')
   if (error) return []
   return ((data as Array<{ slug: string; job_title: string; department: string; location: string; employment_type: string; description: string; requirements: unknown }> | null) ?? []).map((row) => ({ slug: row.slug, title: row.job_title, department: row.department, location: row.location, employment_type: row.employment_type, summary: row.description.slice(0, 120), heading: row.job_title, description: row.description, requirements: Array.isArray(row.requirements) ? row.requirements as string[] : [] }))
 }
 function Careers() {
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   const [roles, setRoles] = useState<CareerItem[]>(careerRoles)
   useEffect(() => { let active = true; fetchPublishedCareers().then((rows) => { if (active && rows.length) setRoles(rows) }); return () => { active = false } }, [])
   return <><PageIntro variant="careers-intro" eyebrow="Careers" title="Bring your care, curiosity and craft." text="Join a growing team helping people build stronger skills and more supported lives." /><section className="section"><div className="container"><div className="job-list">{roles.map((role) => <Link className="job-row" to={`/careers/${role.slug}`} key={role.slug}><span><span className="kicker">{role.department}</span><h3>{role.title}</h3><small>{role.location} · {role.employment_type}</small></span><ArrowRight /></Link>)}</div></div></section></>
 }
 function JobDetail() {
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -316,9 +446,9 @@ function JobDetail() {
     setError('')
     setSubmitting(true)
     try {
-      if (!supabase || !isSupabaseConfigured) throw new Error('Applications are temporarily unavailable. Please try again later.')
+      if (!apiClient || !isApiConfigured) throw new Error('Applications are temporarily unavailable. Please try again later.')
       const data = new FormData(event.currentTarget)
-      const { error: applicationError } = await supabase.from('job_applications').insert({
+      const { error: applicationError } = await apiClient.from('job_applications').insert({
         id: applicationId,
         full_name: String(data.get('full_name') ?? ''),
         email: String(data.get('email') ?? ''),
@@ -337,7 +467,7 @@ function JobDetail() {
   }
 
   return <>
-    <PageIntro variant="career-detail-intro" eyebrow={`${role.department} · Open position`} title={role.title} text={role.summary}><div className="career-photo-reel" aria-hidden="true"><img src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1800&q=88" alt="" /><img src="https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=1800&q=88" alt="" /><img src="https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=1800&q=88" alt="" /></div></PageIntro>
+    <PageIntro variant="career-detail-intro" eyebrow={`${role.department} · Open position`} title={role.title} text={role.summary}><div className="career-photo-reel" aria-hidden="true"><img src={media.careerPhoto1} alt="" /><img src={media.careerPhoto2} alt="" /><img src={media.careerPhoto3} alt="" /></div></PageIntro>
     <section className="section career-detail-section">
       <div className="container career-layout">
         <div className="career-copy-card">
@@ -410,24 +540,26 @@ function JobDetail() {
 }
 type NewsItem = { slug: string; title: string; category: string; excerpt: string; content: string; image_url: string | null; published_at: string | null }
 async function fetchPublishedNews(): Promise<NewsItem[]> {
-  if (!supabase || !isSupabaseConfigured) return []
-  const { data, error } = await supabase.from('news').select('slug, title, category, excerpt, content, image_url, published_at').eq('is_published', true).order('published_at', { ascending: false })
+  if (!apiClient || !isApiConfigured) return []
+  const { data, error } = await apiClient.from('news').select('slug, title, category, excerpt, content, image_url, published_at').eq('is_published', true).order('published_at', { ascending: false })
   if (error) return []
   return (data as NewsItem[] | null) ?? []
 }
-const newsFallbackImg = (i: number) => `https://images.unsplash.com/photo-${['1576091160550-2173dba999ef', '1559757175-0eb30cd8c063', '1505751172876-fa1923c5c528'][i % 3]}?auto=format&fit=crop&w=800&q=80`
+const newsFallbackImg = (i: number, media: MediaContent) => [media.newsFallback1, media.newsFallback2, media.newsFallback3][i % 3]
 const newsDateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Latest'
 function News() {
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   const [items, setItems] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
   useEffect(() => { let active = true; fetchPublishedNews().then((rows) => { if (active) setItems(rows) }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
   const cards: Array<{ slug: string; title: string; kicker: string; image: string }> = items.length
-    ? items.map((item) => ({ slug: item.slug, title: item.title, kicker: `${item.category} · ${newsDateLabel(item.published_at)}`, image: item.image_url || newsFallbackImg(0) }))
-    : ['Why practical confidence matters in care', 'A closer look at supportive home care', 'Learning that respects the learner'].map((title, i) => ({ slug: `story-${i + 1}`, title, kicker: `Insights · Sep ${10 + i}, 2026`, image: newsFallbackImg(i) }))
+    ? items.map((item) => ({ slug: item.slug, title: item.title, kicker: `${item.category} · ${newsDateLabel(item.published_at)}`, image: item.image_url || newsFallbackImg(0, media) }))
+    : ['Why practical confidence matters in care', 'A closer look at supportive home care', 'Learning that respects the learner'].map((title, i) => ({ slug: `story-${i + 1}`, title, kicker: `Insights · Sep ${10 + i}, 2026`, image: newsFallbackImg(i, media) }))
   return <><PageIntro eyebrow="Ideas & updates" title="What we are learning, building and sharing." text="Stories from the work of preparing people for better care." /><section className="section"><div className="container news-grid">{loading ? <div className="admin-empty"><p>Loading stories…</p></div> : cards.map((card) => <Link className="news-card" to={`/news/${card.slug}`} key={card.slug}><img src={card.image} alt="" /><div><span className="kicker">{card.kicker}</span><h3>{card.title}</h3><span className="card-link">Read story <ArrowRight size={15} /></span></div></Link>)}</div></section></>
 }
 const sampleArticle: NewsItem = { slug: 'story-1', title: 'Why practical confidence matters in care', category: 'Insights', excerpt: 'The best training creates room for people to think clearly when the moment gets busy.', content: 'Care is full of details. A calm handover, a clear question, an observation shared at the right time. These small acts shape how safe and supported someone feels.\n\nAt CarePath Training Institute, we design learning around these moments. The goal is not simply to remember information, but to build the confidence to notice, communicate and act responsibly.\n\n> Competence grows when practice is connected to purpose.\n\nOur programs are built to be clear, supportive and practical. That is how learning becomes something people can carry into the communities they serve.', image_url: null, published_at: null }
 function Article() {
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   const { slug = '' } = useParams()
   const [item, setItem] = useState<NewsItem | null>(null)
   const [loading, setLoading] = useState(true)
@@ -440,27 +572,154 @@ function Article() {
   if (loading) return <section className="page-intro"><div className="container narrow"><p>Loading story…</p></div></section>
   if (!item) return <NotFound />
   const paragraphs = item.content.split(/\n+/).filter(Boolean)
-  return <><PageIntro eyebrow={`${item.category} · ${newsDateLabel(item.published_at)}`} title={item.title} text={item.excerpt} /><section className="section"><div className="container article">{item.image_url && <img className="wide-page-image" src={item.image_url} alt="" />}{paragraphs.map((paragraph, i) => paragraph.startsWith('>') ? <blockquote key={i}>{paragraph.replace(/^>\s*/, '')}</blockquote> : <p key={i} className={i === 0 ? 'dropcap' : undefined}>{paragraph}</p>)}</div></section></>
+  return <><PageIntro eyebrow={`${item.category} · ${newsDateLabel(item.published_at)}`} title={item.title} text={item.excerpt} /><section className="section"><div className="container article"><img className="wide-page-image" src={item.image_url || newsFallbackImg(0, media)} alt="" />{paragraphs.map((paragraph, i) => paragraph.startsWith('>') ? <blockquote key={i}>{paragraph.replace(/^>\s*/, '')}</blockquote> : <p key={i} className={i === 0 ? 'dropcap' : undefined}>{paragraph}</p>)}</div></section></>
 }
 function VerifyEmail() {
-  const [resent, setResent] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [email, setEmail] = useState(() => {
+    const stateEmail = (location.state as { email?: unknown } | null)?.email
+    if (typeof stateEmail === 'string') return stateEmail
+    try {
+      return window.localStorage.getItem('cpgh_verification_email') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
-  const client = supabase
-  const configured = Boolean(client && isSupabaseConfigured)
+  const [message, setMessage] = useState('')
+  const [verifying, setVerifying] = useState(false)
+  const [resending, setResending] = useState(false)
+  const verificationLock = useRef(false)
+  const resendLock = useRef(false)
+  const [resendAvailableAt, setResendAvailableAt] = useState(() => {
+    try {
+      return Number(window.localStorage.getItem('cpgh_verification_resend_at')) || 0
+    } catch {
+      return 0
+    }
+  })
+  const [resendSeconds, setResendSeconds] = useState(0)
+  const client = apiClient
+  const configured = Boolean(client && isApiConfigured)
 
-  const resend = async () => {
+  useEffect(() => {
+    const updateCountdown = () => setResendSeconds(Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000)))
+    updateCountdown()
+    const timer = window.setInterval(updateCountdown, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendAvailableAt])
+
+  const verify = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (verificationLock.current) return
     setError('')
-    const email = window.localStorage.getItem('cpgh_verification_email')
-    if (!configured) { setError('Authentication is not configured. Please contact support.'); return }
-    if (!email) { setError('No registration email was found. Please register again.'); return }
-    const { error: resendError } = await client!.auth.resend({ type: 'signup', email })
-    if (resendError) setError(resendError.message)
-    else setResent(true)
+    setMessage('')
+    if (!configured) { setError('Verification is temporarily unavailable. Please try again later.'); return }
+    verificationLock.current = true
+    setVerifying(true)
+    try {
+      const { error: verifyError } = await client!.auth.verifyEmail({ email: email.trim(), code })
+      if (verifyError) { setError(verifyError.message); return }
+      try {
+        window.localStorage.removeItem('cpgh_verification_email')
+        window.localStorage.removeItem('cpgh_verification_resend_at')
+      } catch {
+        // Verification already succeeded; preference cleanup is best effort.
+      }
+      navigate('/login', { replace: true, state: { email: email.trim() } })
+    } catch {
+      setError('Unable to verify your email right now. Please try again.')
+    } finally {
+      verificationLock.current = false
+      setVerifying(false)
+    }
   }
 
-  return <section className="auth-page confirmation-page"><div className="auth-card confirmation-card"><div className="success-message centered"><Mail /><div className="eyebrow">Email verification</div><h1>Check your email.</h1><span>We&apos;ve sent a secure verification link to your email address. Please check your inbox and verify your account to continue.</span>{error && <p className="error-text">{error}</p>}{resent && <p className="success-text">Verification email sent again.</p>}<button className="button button-primary" onClick={resend} disabled={!configured}>{resent ? 'Send again' : 'Resend verification email'}</button><Link className="text-link" to="/login">Back to login <ArrowRight size={15} /></Link></div></div></section>
+  const resend = async () => {
+    if (resendLock.current) return
+    setError('')
+    setMessage('')
+    if (!configured) { setError('Authentication is not configured. Please contact support.'); return }
+    if (!email.trim()) { setError('Enter the email address used to create your account.'); return }
+    resendLock.current = true
+    setResending(true)
+    try {
+      const { error: resendError } = await client!.auth.resend({ type: 'signup', email: email.trim() })
+      if (resendError) {
+        if (resendError.retryAfterSeconds) {
+          const nextAllowed = Date.now() + resendError.retryAfterSeconds * 1000
+          setResendAvailableAt(nextAllowed)
+          try {
+            window.localStorage.setItem('cpgh_verification_resend_at', String(nextAllowed))
+          } catch {
+            // The in-page countdown still applies when storage is unavailable.
+          }
+        }
+        setError(resendError.message)
+        return
+      }
+      const nextAllowed = Date.now() + 60_000
+      setResendAvailableAt(nextAllowed)
+      try {
+        window.localStorage.setItem('cpgh_verification_resend_at', String(nextAllowed))
+        window.localStorage.setItem('cpgh_verification_email', email.trim())
+      } catch {
+        // The in-page email and countdown remain available for this visit.
+      }
+      setMessage('If the account is eligible, a verification email has been queued for delivery.')
+    } catch {
+      setError('Unable to send a new verification code right now. Please try again.')
+    } finally {
+      resendLock.current = false
+      setResending(false)
+    }
+  }
+
+  return <section className="auth-page confirmation-page">
+    <div className="auth-card confirmation-card">
+      <div className="success-message centered">
+        <Mail />
+        <div className="eyebrow">Email verification</div>
+        <h1>Verify your email.</h1>
+        <span>Enter the 6-digit code sent to your email address.</span>
+        <form className="login-form" onSubmit={verify}>
+          <label className="login-field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="Email address" /></label>
+          <label className="login-field"><span>6-digit verification code</span><input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="000000" /></label>
+          {error && <p className="error-text" role="alert">{error}</p>}
+          {message && <p className="success-text" role="status">{message}</p>}
+          <button className="button button-primary" type="submit" disabled={!configured || verifying || code.length !== 6}>{verifying ? 'Verifying…' : 'Verify account'}</button>
+        </form>
+        <button className="text-link" type="button" onClick={resend} disabled={!configured || resending || resendSeconds > 0 || !email.trim()}>
+          {resending ? 'Sending…' : resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}
+        </button>
+        <Link className="text-link" to="/login">Back to login <ArrowRight size={15} /></Link>
+      </div>
+    </div>
+  </section>
 }
-function Gallery() { return <><PageIntro eyebrow="Gallery" title="A glimpse into learning and care." text="A growing collection of moments from our programs and community work." /><section className="section"><div className="container gallery-grid">{['photo-1576091160399-112ba8d25d1d','photo-1551076805-e1869033e561','photo-1584515933487-779824d29309','photo-1516841273335-e39b37888115','photo-1559757175-0eb30cd8c063','photo-1576091160550-2173dba999ef'].map((id, i) => <img key={id} src={`https://images.unsplash.com/${id}?auto=format&fit=crop&w=800&q=80`} alt={`CarePath Training Institute moment ${i + 1}`} />)}</div></section></> }
+function Gallery() {
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
+  return (
+    <>
+      <PageIntro eyebrow="Gallery" title="A glimpse into learning and care." text="A growing collection of moments from our programs and community work." />
+      <section className="section">
+        <div className="container">
+          {media.galleryVideo && (
+            <div className="gallery-video">
+              <h2>CarePath in action</h2>
+              <video controls preload="metadata" src={media.galleryVideo}>
+                Your browser does not support video playback.
+              </video>
+            </div>
+          )}
+          <div className="gallery-grid">{[media.galleryFallback1, media.galleryFallback2, media.galleryFallback3, media.galleryFallback4, media.galleryFallback5, media.galleryFallback6].map((image, i) => <img key={image} src={image} alt={`CarePath Training Institute moment ${i + 1}`} />)}</div>
+        </div>
+      </section>
+    </>
+  )
+}
 const contactTopics = ['Programs & Training', 'Home Care Support', 'Admissions', 'Certificates', 'Partnerships', 'Careers', 'General enquiry']
 const partnershipTopics = ['Training & Capacity Building', 'Home Care Referrals', 'Community Outreach', 'Institutional Collaboration', 'Other']
 function Contact() {
@@ -547,8 +806,8 @@ function VerifyCertificate() {
     if (!code.trim()) return
     setChecking(true)
     setResult(null)
-    if (!supabase) { setResult({ found: false }); setChecking(false); return }
-    const { data, error } = await supabase.rpc('verify_certificate', { p_code: code.trim() })
+    if (!apiClient) { setResult({ found: false }); setChecking(false); return }
+    const { data, error } = await apiClient.rpc('verify_certificate', { p_code: code.trim() })
     setChecking(false)
     const certificate = (data as { certificate_number?: string; holder_name?: string; course_title?: string; issue_date?: string }[] | null)?.[0]
     if (!error && certificate) {
@@ -571,6 +830,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [phoneLocal, setPhoneLocal] = useState('')
   const [phoneCountry, setPhoneCountry] = useState<CountryOption>(defaultCountry)
+  const [countryOptions, setCountryOptions] = useState<CountryOption[]>([defaultCountry])
   const [phoneCountryOpen, setPhoneCountryOpen] = useState(false)
   const [phoneCountrySearch, setPhoneCountrySearch] = useState('')
   const [age, setAge] = useState('')
@@ -584,10 +844,46 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const [countryOpen, setCountryOpen] = useState(false)
   const [countrySearch, setCountrySearch] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [googleSubmitting, setGoogleSubmitting] = useState(false)
+  const [googleAccountCreated, setGoogleAccountCreated] = useState<boolean | null>(null)
+  const submitLock = useRef(false)
+  const googleRequestLock = useRef(false)
   const isRegister = mode === 'register'
   const isForgot = mode === 'forgot'
+  const passwordStrengthScore = [
+    password.length >= 8,
+    password.length >= 12,
+    /[a-z]/.test(password) && /[A-Z]/.test(password),
+    /\d/.test(password),
+    /[^A-Za-z0-9]/.test(password),
+  ].filter(Boolean).length
+  const passwordStrengthLabel = !password
+    ? 'Choose a password'
+    : password.length < 8
+      ? 'Too short'
+      : passwordStrengthScore <= 2
+        ? 'Fair'
+        : passwordStrengthScore <= 4
+          ? 'Good'
+          : 'Strong'
+  const passwordStrengthClass = password.length < 8 ? 'weak' : passwordStrengthScore <= 2 ? 'fair' : passwordStrengthScore <= 4 ? 'good' : 'strong'
+  const passwordsMatch = passwordConfirmation.length > 0 && password === passwordConfirmation
+  const passwordsMismatch = passwordConfirmation.length > 0 && password !== passwordConfirmation
   const navigate = useNavigate()
   const location = useLocation()
+  useEffect(() => {
+    if (!isRegister) return
+    let active = true
+    import('./lib/countryOptions.json').then(({ default: options }) => {
+      if (!active) return
+      setCountryOptions(options)
+      setPhoneCountry(options.find(countryOption => countryOption.code === 'RW') ?? defaultCountry)
+    }).catch((err: unknown) => {
+      console.error('[auth] country list failed to load:', err)
+      if (active) setError('Country options could not be loaded. Refresh the page and try again.')
+    })
+    return () => { active = false }
+  }, [isRegister])
   // Optional safe ?next= destination, used by flows such as the admissions application.
   const nextSearchParam = new URLSearchParams(location.search).get('next')
   const nextPath = nextSearchParam && nextSearchParam.startsWith('/') && !nextSearchParam.startsWith('//') ? nextSearchParam : ''
@@ -613,8 +909,8 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [countryOpen])
 
-  const filteredPhoneCountries = searchCountryOptions(phoneCountrySearch)
-  const filteredCountries = searchCountryOptions(countrySearch)
+  const filteredPhoneCountries = searchCountryOptions(phoneCountrySearch, countryOptions)
+  const filteredCountries = searchCountryOptions(countrySearch, countryOptions)
 
   const selectPhoneCountry = (countryOption: CountryOption) => {
     setPhoneCountry(countryOption)
@@ -628,73 +924,99 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     setCountrySearch('')
   }
 
+  const handleGoogleCredential = async (credential: string) => {
+    if (googleRequestLock.current) return
+    googleRequestLock.current = true
+    setError('')
+    setGoogleSubmitting(true)
+    try {
+      const { data, error: googleError } = await apiClient.auth.signInWithGoogle({
+        credential,
+        intent: isRegister ? 'signup' : 'login',
+      })
+      if (googleError || !data.user) {
+        setError(googleError?.message || 'Google sign-in could not complete. Please try again.')
+        return
+      }
+      if (isRegister) {
+        setGoogleAccountCreated(data.created)
+        setSubmitted(true)
+        return
+      }
+      const profile = await getProfileByUserId(String(data.user.id))
+      if (!profile) {
+        await apiClient.auth.signOut()
+        setError('Account profile unavailable.')
+        return
+      }
+      navigate(isAdminRole(profile.role) ? '/admin' : nextPath || '/dashboard', { replace: true })
+    } catch {
+      setError('Unable to complete Google sign-in. Please check your connection and try again.')
+    } finally {
+      googleRequestLock.current = false
+      setGoogleSubmitting(false)
+    }
+  }
+
   const selectedCountry = countryOptions.find((countryOption) => countryOption.name === country) ?? countryOptions.find((countryOption) => countryOption.code === 'RW')
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (submitLock.current) return
     setError('')
-    setSubmitting(true)
     const normalizedPhone = formatPhoneNumber(phoneCountry.dialCode, phoneLocal)
     if (isRegister && password !== passwordConfirmation) {
       setError('Passwords do not match.')
-      setSubmitting(false)
       return
     }
     if (isRegister && !/^\+\d{8,15}$/.test(normalizedPhone)) {
       setError('Enter a valid phone number.')
-      setSubmitting(false)
       return
     }
     if (isRegister && (Number(age) < 10 || Number(age) > 100 || !sex)) {
       setError('Enter a valid age and select sex.')
-      setSubmitting(false)
       return
     }
-    if (!supabase || !isSupabaseConfigured) {
-      setSubmitting(false)
+    if (!apiClient || !isApiConfigured) {
+      setError('Authentication is temporarily unavailable. Please try again later.')
       return
     }
+    submitLock.current = true
+    setSubmitting(true)
     try {
       const normalizedEmail = email.trim().toLowerCase()
       if (!isRegister && !isForgot) {
-        const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
-        if (loginError || !data.user) { setError('Invalid email or password.'); return }
+        const { data, error: loginError } = await apiClient.auth.signInWithPassword({ email: normalizedEmail, password })
+        if (loginError || !data.user) {
+          const isInvalidCredentials = /invalid|incorrect|credentials|password|user not found/i.test(String(loginError?.message ?? ''))
+          setError(loginError && !isInvalidCredentials ? loginError.message : 'Invalid email or password.')
+          return
+        }
         const profile = await getProfileByUserId(data.user.id)
-        if (!profile) { await supabase.auth.signOut(); setError('Account profile unavailable.'); return }
+        if (!profile) { await apiClient.auth.signOut(); setError('Account profile unavailable.'); return }
         if (isAdminRole(profile.role)) { navigate('/admin', { replace: true }); return }
         navigate(nextPath || '/dashboard', { replace: true })
         return
       }
       const authResult = isRegister
-        ? await supabase.auth.signUp({ email: normalizedEmail, password, options: { data: { full_name: fullName.trim(), phone: normalizedPhone.trim(), age: Number(age), sex, diploma: diploma.trim(), languages: languages.trim(), identification_number: identificationNumber.trim(), residence: residence.trim(), address: address.trim(), country: country.trim(), request_status: 'PENDING' }, emailRedirectTo: `${window.location.origin}/verify-email` } })
-        : await supabase.auth.resetPasswordForEmail(normalizedEmail, { redirectTo: `${window.location.origin}/reset-password` })
+        ? await apiClient.auth.signUp({ email: normalizedEmail, password, options: { data: { full_name: fullName.trim(), phone: normalizedPhone.trim(), age: Number(age), sex, diploma: diploma.trim(), languages: languages.trim(), identification_number: identificationNumber.trim(), residence: residence.trim(), address: address.trim(), country: country.trim(), request_status: 'PENDING' } } })
+        : await apiClient.auth.resetPasswordForEmail(normalizedEmail, { redirectTo: `${window.location.origin}/reset-password` })
       const authError = authResult.error
       if (authError) { setError(authError.message); return }
       if (isRegister) {
-        const signupData = 'data' in authResult ? authResult.data as { session: { user: { id: string } } | null } : null
-        let sessionUserId = signupData?.session?.user.id
-
-        // Projects with email confirmation enabled return no session from signup.
-        // Try the same credentials so the normal setup still signs the learner in
-        // immediately when confirmation is disabled.
-        if (!sessionUserId) {
-          const loginResult = await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
-          if (loginResult.error || !loginResult.data.session) {
-            window.localStorage.setItem('cpgh_verification_email', normalizedEmail)
-            setSubmitted(true)
-            return
-          }
-          sessionUserId = loginResult.data.session.user.id
+        try {
+          window.localStorage.setItem('cpgh_verification_email', normalizedEmail)
+        } catch {
+          // Verification email is also passed in route state for this navigation.
         }
-
-        await ensureStudentProfile(sessionUserId)
-        navigate(nextPath || '/dashboard', { replace: true })
+        setSubmitted(true)
         return
       }
       setSubmitted(true)
-    } catch {
-      setError('Unable to reach authentication services. Please check your connection and try again.')
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to reach authentication services. Please check your connection and try again.')
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }
@@ -704,11 +1026,11 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
       <div className="auth-shell auth-shell--confirmation">
         <div className="auth-card confirmation-card">
           <Link to="/" className="brand auth-brand">{brand.logoUrl ? <img className="brand-logo-img" src={brand.logoUrl} alt="CarePath Training Institute" /> : <span className="brand-mark"><HeartPulse size={21} /></span>}<span>CarePath Training Institute</span></Link>
-          <div className="success-message centered">
+          <div className={`success-message centered ${isRegister ? 'registration-success-message' : ''}`}>
             <CheckCircle2 />
-            <strong>{isForgot ? 'Check your inbox' : isRegister ? 'Check your email' : 'Welcome back'}</strong>
-            <span>{isRegister ? "We've sent a verification link to your email address. Please check your inbox and verify your account to continue." : isForgot ? 'If an account exists for that email, a reset link has been sent.' : 'Your secure session is ready.'}</span>
-            <Link className="button button-primary" to={isRegister ? '/verify-email' : '/dashboard'}>{isRegister ? 'Continue' : 'Open dashboard'}</Link>
+            <strong>{isForgot ? 'Check your inbox' : isRegister ? googleAccountCreated === null ? 'Verify your email address' : googleAccountCreated ? 'Google account created successfully.' : 'Google account connected successfully.' : 'Welcome back'}</strong>
+            <span>{isRegister ? googleAccountCreated === null ? 'Your account is pending verification. A verification email has been queued for delivery.' : 'Your Google sign-in is ready. Continue to your student dashboard.' : isForgot ? 'If an active account exists for that email, a six-digit reset code has been queued for delivery.' : 'Your secure session is ready.'}</span>
+            <Link className="button button-primary" to={isRegister ? googleAccountCreated === null ? '/verify-email' : nextPath || '/dashboard' : isForgot ? '/reset-password' : '/dashboard'} state={isRegister && googleAccountCreated === null ? { email: email.trim().toLowerCase() } : undefined}>{isRegister ? googleAccountCreated === null ? 'Enter verification code' : 'Continue to dashboard' : isForgot ? 'Enter reset code' : 'Open dashboard'}</Link>
           </div>
         </div>
       </div>
@@ -722,7 +1044,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
             <div className="auth-visual-content">
               <div className="auth-kicker">Trusted healthcare access</div>
               <h1>Create your account</h1>
-              <p>Join CarePath Training Institute today and access quality healthcare services with ease.</p>
+              <p>Apply for programs, follow your application and manage your learning details in one secure place.</p>
               <div className="auth-benefit-list">
                 <div className="auth-benefit-item"><ShieldCheck size={18} /><span>Secure &amp; Private</span></div>
                 <div className="auth-benefit-item"><Stethoscope size={18} /><span>Quality Care</span></div>
@@ -739,14 +1061,17 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
         {!isRegister && (
           <div className="auth-card login-card">
             <div className="login-heading">{isForgot ? 'Reset your password' : 'Sign in to your account'}</div>
-            {!isSupabaseConfigured && <div className="error-text" role="status">Authentication is unavailable until Supabase is connected. Add `frontend/.env` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then restart Vite.</div>}
+            {!isForgot && <div className="google-signin-section">
+              <GoogleSignInButton clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || ''} disabled={googleSubmitting} onCredential={handleGoogleCredential} onError={setError} />
+              <div className="google-signin-divider"><span>or continue with email</span></div>
+            </div>}
             <form onSubmit={submit} className="login-form">
               {!isForgot && <label className="login-field"><span>Email address</span><input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Email address" /></label>}
               {isForgot && <label className="login-field"><span>Email address</span><input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Email address" /></label>}
               {!isForgot && <label className="login-field"><span>Password</span><PasswordField required minLength={8} value={password} onChange={setPassword} placeholder="Password" label="Password" autoComplete="current-password" /></label>}
               {!isRegister && !isForgot && <div className="login-row"><label className="remember-box"><input type="checkbox" /><span>Remember me</span></label><Link to="/forgot-password" className="login-link">Forgot Password?</Link></div>}
               {error && <p className="error-text">{error}</p>}
-              <button className="button login-button" type="submit" disabled={submitting || !isSupabaseConfigured}>{!isSupabaseConfigured ? 'Connect Supabase first' : submitting ? 'Please wait…' : isRegister ? 'Create account' : isForgot ? 'Send reset link' : 'Login'} <ArrowRight size={16} /></button>
+              <button className="button login-button" type="submit" disabled={submitting || !isApiConfigured}>{submitting ? 'Please wait…' : isRegister ? 'Create account' : isForgot ? 'Send reset code' : 'Login'} <ArrowRight size={16} /></button>
               {mode === 'login' && <div className="login-meta"><Link to="/register">Create account</Link></div>}
               {mode === 'forgot' && <div className="login-meta"><Link to="/login">Back to login</Link></div>}
             </form>
@@ -765,12 +1090,15 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
               <h2>Create your account</h2>
               <p>Fill in the information below to get started.</p>
             </div>
-            {!isSupabaseConfigured && <div className="error-text" role="status">Authentication is unavailable until Supabase is connected. Add `frontend/.env` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then restart Vite.</div>}
+            <div className="google-signin-section">
+              <GoogleSignInButton clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || ''} disabled={googleSubmitting} onCredential={handleGoogleCredential} onError={setError} />
+              <div className="google-signin-divider"><span>or create an account with email</span></div>
+            </div>
             <form onSubmit={submit} className="register-form">
               <div className="register-form-section">
                 <div className="auth-section-header"><span>01</span><h3>Personal Information</h3></div>
                 <div className="auth-field-grid auth-field-grid--2">
-                  <label className="auth-field"><span>Full name</span><input required value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Full name" /></label>
+                  <label className="auth-field"><span>Full name</span><input required autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Full name" /></label>
                   <label className="auth-field auth-field--phone">
                     <span>Phone number</span>
                     <div className="auth-phone-field" aria-label="Phone number input">
@@ -825,6 +1153,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
                       <input
                         required
                         type="tel"
+                        autoComplete="tel-national"
                         value={phoneLocal}
                         onChange={(event) => setPhoneLocal(formatLocalPhoneNumber(event.target.value))}
                         placeholder={phoneCountry.code === 'RW' ? '78X XXX XXX' : 'Phone number'}
@@ -905,16 +1234,25 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
               <div className="register-form-section">
                 <div className="auth-section-header"><span>04</span><h3>Account Security</h3></div>
                 <div className="auth-field-grid auth-field-grid--2">
-                  <label className="auth-field auth-field--full"><span>Email address</span><input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Email address" /></label>
-                  <label className="auth-field"><span>Password</span><PasswordField required minLength={8} value={password} onChange={setPassword} placeholder="Password" label="Password" autoComplete="new-password" /></label>
-                  <label className="auth-field"><span>Confirm password</span><PasswordField required minLength={8} value={passwordConfirmation} onChange={setPasswordConfirmation} placeholder="Confirm password" label="Confirm password" autoComplete="new-password" /></label>
+                  <label className="auth-field auth-field--full"><span>Email address</span><input required type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Email address" /></label>
+                  <label className="auth-field"><span>Password</span><PasswordField required minLength={8} value={password} onChange={setPassword} placeholder="Password" label="Password" autoComplete="new-password" />
+                    <div className={`auth-password-guidance ${passwordStrengthClass}`}>
+                      <div className="auth-password-meter" role="progressbar" aria-label="Password strength" aria-valuemin={0} aria-valuemax={5} aria-valuenow={passwordStrengthScore} aria-valuetext={passwordStrengthLabel}>
+                        {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < passwordStrengthScore ? 'active' : ''} />)}
+                      </div>
+                      <span aria-live="polite">{passwordStrengthLabel}. Use 12 or more characters and mix letter cases, numbers and symbols for a stronger password.</span>
+                    </div>
+                  </label>
+                  <label className="auth-field"><span>Confirm password</span><PasswordField required minLength={8} value={passwordConfirmation} onChange={setPasswordConfirmation} placeholder="Confirm password" label="Confirm password" autoComplete="new-password" />
+                    {passwordsMatch && <span className="auth-password-match" role="status">Passwords match.</span>}
+                    {passwordsMismatch && <span className="auth-password-mismatch" role="status">Passwords do not match yet.</span>}
+                  </label>
                 </div>
               </div>
 
-              {error && <p className="error-text">{error}</p>}
-
-              <button className="button register-button" type="submit" disabled={submitting || !isSupabaseConfigured}>
-                {!isSupabaseConfigured ? 'Connect Supabase first' : submitting ? 'Please wait…' : 'CREATE ACCOUNT →'}
+              {error && <p className="error-text" role="alert">{error}</p>}
+              <button className="button register-button" type="submit" disabled={submitting || !isApiConfigured}>
+                {submitting ? 'Please wait…' : 'CREATE ACCOUNT →'}
               </button>
 
               <div className="auth-footer-text">
@@ -927,40 +1265,42 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     )}
   </section>
 }
-function AuthFlow({ mode }: { mode: 'login' | 'register' | 'forgot' }) { return <AuthForm mode={mode} /> }
+function AuthFlow({ mode }: { mode: 'login' | 'register' | 'forgot' }) { return <AuthForm key={mode} mode={mode} /> }
 function ResetPassword() {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [error, setError] = useState('')
   const [updated, setUpdated] = useState(false)
-  const [ready, setReady] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (!supabase) { setError('Authentication is not configured.'); return }
-    let active = true
-    supabase.auth.getSession().then(({ data }) => { if (active) setReady(Boolean(data.session)) })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setReady(Boolean(session))
-    })
-    return () => { active = false; listener.subscription.unsubscribe() }
-  }, [])
+  const submitLock = useRef(false)
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (submitLock.current) return
     setError('')
     if (password.length < 8) { setError('Password must be at least 8 characters.'); return }
     if (password !== confirmation) { setError('Passwords do not match.'); return }
-    if (!supabase || !ready) { setError('This reset link is invalid or has expired. Request a new reset link.'); return }
+    if (!apiClient) { setError('Password reset is temporarily unavailable.'); return }
+    submitLock.current = true
     setSubmitting(true)
-    const { error: updateError } = await supabase.auth.updateUser({ password })
-    if (updateError) setError(updateError.message)
-    else setUpdated(true)
-    setSubmitting(false)
+    try {
+      const { error: updateError } = await apiClient.auth.completePasswordReset({ email: email.trim(), code, password })
+      if (updateError) setError(updateError.message)
+      else setUpdated(true)
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to reset your password right now.')
+    } finally {
+      submitLock.current = false
+      setSubmitting(false)
+    }
   }
 
   return <section className="auth-page"><div className="auth-shell"><div className="login-title">CarePath Training Institute</div><div className="auth-card login-card">
     {updated ? <div className="success-message centered"><CheckCircle2 /><strong>Password updated</strong><span>Your password has been changed securely.</span><Link className="button button-primary" to="/login">Return to login <ArrowRight size={16} /></Link></div> : <><div className="login-heading">Create a new password</div><form onSubmit={submit} className="login-form">
+      <label className="login-field"><span>Email address</span><input required type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Email address" /></label>
+      <label className="login-field"><span>Six-digit reset code</span><input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="000000" /></label>
       <label className="login-field"><span>New password</span><PasswordField required minLength={8} value={password} onChange={setPassword} placeholder="At least 8 characters" label="New password" autoComplete="new-password" /></label>
       <label className="login-field"><span>Confirm password</span><PasswordField required minLength={8} value={confirmation} onChange={setConfirmation} placeholder="Confirm password" label="Confirm password" autoComplete="new-password" /></label>
       {error && <p className="error-text">{error}</p>}
@@ -1020,7 +1360,13 @@ function Dashboard() {
     </Routes>
   )
 }
-function Admin() { return <AdminPortal /> }
+function Admin() {
+  return (
+    <Suspense fallback={<div role="status" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#7598a5' }}>Loading admin portal…</div>}>
+      <AdminPortal />
+    </Suspense>
+  )
+}
 
 const dashboardNav = [
   { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
@@ -1047,9 +1393,9 @@ function StudentDashboardLayout() {
         const currentProfile = await getCurrentProfile()
         if (!active) return
         setProfile(currentProfile)
-        if (!supabase || !currentProfile) return
-        const { data, error } = await supabase.from('notifications').select('id,read_at').eq('user_id', currentProfile.id)
-        if (!error && data) setUnreadNotifications(data.filter(item => !item.read_at).length)
+        if (!apiClient || !currentProfile) return
+        const { data, error } = await apiClient.from('notifications').select('id,read_at').eq('user_id', currentProfile.id)
+        if (!error && data) setUnreadNotifications(data.filter((item: { read_at?: string | null }) => !item.read_at).length)
       } catch {
         setProfile(null)
       }
@@ -1059,7 +1405,7 @@ function StudentDashboardLayout() {
   }, [])
 
   const signOut = async () => {
-    await supabase?.auth.signOut()
+    await apiClient?.auth.signOut()
     navigate('/login', { replace: true })
   }
 
@@ -1181,20 +1527,24 @@ function StudentOverview() {
     let active = true
     async function load() {
       try {
-        if (!supabase) throw new Error('Supabase is not configured.')
+        if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable. Please sign in again.')
         setProfile(currentProfile)
         const [enrollmentResult, notificationResult] = await Promise.all([
-          supabase.from('enrollments').select('id,status,created_at,course_id,courses(title)').eq('student_id', currentProfile.id).order('created_at', { ascending: false }),
-          supabase.from('notifications').select('id,read_at').eq('user_id', currentProfile.id)
+          apiClient.from('enrollments').select('id,status,created_at,course_id').eq('student_id', currentProfile.id).order('created_at', { ascending: false }),
+          apiClient.from('notifications').select('id,read_at').eq('user_id', currentProfile.id)
         ])
         if (enrollmentResult.error) throw enrollmentResult.error
         if (notificationResult.error) throw notificationResult.error
         const enrollments = enrollmentResult.data ?? []
         const latestEnrollment = enrollments[0]
-        const latestCourse = firstRelation(latestEnrollment?.courses)
-        const unreadCount = (notificationResult.data ?? []).filter(item => !item.read_at).length
+        const courseResult = latestEnrollment?.course_id
+          ? await apiClient.from('courses').select('id,title').eq('id', latestEnrollment.course_id).maybeSingle()
+          : { data: null, error: null }
+        if (courseResult.error) throw courseResult.error
+        const latestCourse = courseResult.data
+        const unreadCount = (notificationResult.data ?? []).filter((item: { read_at?: string | null }) => !item.read_at).length
         setStats({
           registration: latestEnrollment ? formatStatusLabel(latestEnrollment.status) : 'Not Started',
           review: latestEnrollment ? formatStatusLabel(latestEnrollment.status) : 'Not Started',
@@ -1277,14 +1627,14 @@ function RegistrationPanel() {
   const [success, setSuccess] = useState('')
 
   const fetchData = async () => {
-    if (!supabase) return
+    if (!apiClient) return
     const currentProfile = await getCurrentProfile()
     if (!currentProfile) return
     setProfile(currentProfile)
 
     const [coursesResult, enrollmentsResult] = await Promise.all([
-      supabase.from('courses').select('id,title,description,duration,slug').eq('is_published', true).order('created_at', { ascending: false }),
-      supabase.from('enrollments').select('id,status,created_at,courses(title)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
+      apiClient.from('courses').select('id,title,description,duration,slug').eq('is_published', true).order('created_at', { ascending: false }),
+      apiClient.from('enrollments').select('id,status,created_at,courses(title)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
     ])
 
     if (coursesResult.error) throw coursesResult.error
@@ -1311,8 +1661,9 @@ function RegistrationPanel() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!supabase || !profile) return
-    const formData = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    if (!apiClient || !profile) return
+    const formData = new FormData(form)
     const courseId = String(formData.get('course_id') || '')
     const note = String(formData.get('note') || '').trim()
     const phone = String(formData.get('phone') || '').trim()
@@ -1328,17 +1679,17 @@ function RegistrationPanel() {
       setError('')
       setSuccess('')
 
-      const { data: existing, error: existingError } = await supabase.from('enrollments').select('id').eq('student_id', profile.id).eq('course_id', courseId).in('status', ['PENDING', 'APPROVED', 'WAITLISTED']).maybeSingle()
+      const { data: existing, error: existingError } = await apiClient.from('enrollments').select('id').eq('student_id', profile.id).eq('course_id', courseId).in('status', ['PENDING', 'APPROVED', 'WAITLISTED']).maybeSingle()
       if (existingError) throw existingError
       if (existing) {
         setError('You already have an active registration for this course.')
         return
       }
 
-      const { error: profileError } = await supabase.from('profiles').update({ phone, updated_at: new Date().toISOString() }).eq('id', profile.id)
+      const { error: profileError } = await apiClient.from('profiles').update({ phone, updated_at: new Date().toISOString() }).eq('id', profile.id)
       if (profileError) throw profileError
 
-      const { error: enrollmentError } = await supabase.from('enrollments').insert({
+      const { error: enrollmentError } = await apiClient.from('enrollments').insert({
         student_id: profile.id,
         course_id: courseId,
         status: 'PENDING',
@@ -1348,7 +1699,7 @@ function RegistrationPanel() {
       if (enrollmentError) throw enrollmentError
 
       await fetchData()
-      event.currentTarget.reset()
+      form.reset()
       setSuccess('Registration submitted successfully. The admin team will review your application.')
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to submit your course registration.')
@@ -1422,10 +1773,10 @@ function RecentNotifications() {
   useEffect(() => {
     let active = true
     async function load() {
-      if (!supabase) return
+      if (!apiClient) return
       const currentProfile = await getCurrentProfile()
       if (!currentProfile) return
-      const { data, error } = await supabase.from('notifications').select('*').eq('user_id', currentProfile.id).order('created_at', { ascending: false }).limit(4)
+      const { data, error } = await apiClient.from('notifications').select('*').eq('user_id', currentProfile.id).order('created_at', { ascending: false }).limit(4)
       if (!active) return
       if (!error) setItems(data ?? [])
       setLoading(false)
@@ -1490,12 +1841,12 @@ function StudentProfile() {
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!profile || !supabase) return
+    if (!profile || !apiClient) return
     setSaving(true)
     setError('')
     setSuccess('')
     try {
-      const { error: updateError } = await supabase.from('profiles').update({
+      const { error: updateError } = await apiClient.from('profiles').update({
         full_name: formData.full_name.trim(),
         phone: formData.phone.trim(),
         address: formData.address.trim(),
@@ -1571,12 +1922,12 @@ function StudentCourses() {
     let active = true
     async function load() {
       try {
-        if (!supabase) throw new Error('Supabase is not configured.')
+        if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        let { data, error: queryError } = await supabase.from('enrollments').select('id,status,created_at,courses(title,description,duration,slug,image_url,material_path,material_name,material_type,material_size),course_schedules(location,trainer,starts_at,ends_at)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
+        let { data, error: queryError } = await apiClient.from('enrollments').select('id,status,created_at,courses(title,description,duration,slug,image_url,material_path,material_name,material_type,material_size),course_schedules(location,trainer,starts_at,ends_at)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
         if (queryError?.code === '42703') {
-          const fallback = await supabase.from('enrollments').select('id,status,created_at,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
+          const fallback = await apiClient.from('enrollments').select('id,status,created_at,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
           data = (fallback.data ?? []) as typeof data
           queryError = fallback.error
         }
@@ -1647,10 +1998,10 @@ function StudentEnrollments() {
     let active = true
     async function load() {
       try {
-        if (!supabase) throw new Error('Supabase is not configured.')
+        if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        const { data, error: queryError } = await supabase.from('enrollments').select('id,status,created_at,updated_at,application_note,courses(title),course_schedules(location)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
+        const { data, error: queryError } = await apiClient.from('enrollments').select('id,status,created_at,updated_at,application_note,courses(title),course_schedules(location)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
         if (!active) return
         if (queryError) throw queryError
         setItems(data ?? [])
@@ -1713,10 +2064,10 @@ function StudentSchedule() {
     let active = true
     async function load() {
       try {
-        if (!supabase) throw new Error('Supabase is not configured.')
+        if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        const { data, error: queryError } = await supabase.from('enrollments').select('id,status,courses(title),course_schedules(starts_at,ends_at,location,trainer)').eq('student_id', currentProfile.id).in('status', ['APPROVED', 'COMPLETED', 'WAITLISTED']).order('created_at', { ascending: false })
+        const { data, error: queryError } = await apiClient.from('enrollments').select('id,status,courses(title),course_schedules(starts_at,ends_at,location,trainer)').eq('student_id', currentProfile.id).in('status', ['APPROVED', 'COMPLETED', 'WAITLISTED']).order('created_at', { ascending: false })
         if (!active) return
         if (queryError) throw queryError
         setItems(data ?? [])
@@ -1794,12 +2145,12 @@ function StudentCertificates() {
     let active = true
     async function load() {
       try {
-        if (!supabase) throw new Error('Supabase is not configured.')
+        if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        let { data, error: queryError } = await supabase.from('certificates').select('id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
+        let { data, error: queryError } = await apiClient.from('certificates').select('id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
         if (queryError?.code === '42703') {
-          const fallback = await supabase.from('certificates').select('id,certificate_number,issue_date,status,verification_code,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
+          const fallback = await apiClient.from('certificates').select('id,certificate_number,issue_date,status,verification_code,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
           data = (fallback.data ?? []) as typeof data
           queryError = fallback.error
         }
@@ -1864,10 +2215,10 @@ function StudentNotifications() {
   const [loading, setLoading] = useState(true)
 
   const refresh = async () => {
-    if (!supabase) return
+    if (!apiClient) return
     const currentProfile = await getCurrentProfile()
     if (!currentProfile) return
-    const { data, error } = await supabase.from('notifications').select('*').eq('user_id', currentProfile.id).order('created_at', { ascending: false })
+    const { data, error } = await apiClient.from('notifications').select('*').eq('user_id', currentProfile.id).order('created_at', { ascending: false })
     if (!error) setItems(data ?? [])
   }
 
@@ -1885,16 +2236,16 @@ function StudentNotifications() {
   }, [])
 
   const markRead = async (id: string) => {
-    if (!supabase) return
-    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)
+    if (!apiClient) return
+    await apiClient.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)
     await refresh()
   }
 
   const markAllRead = async () => {
-    if (!supabase) return
+    if (!apiClient) return
     const currentProfile = await getCurrentProfile()
     if (!currentProfile) return
-    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', currentProfile.id).is('read_at', null)
+    await apiClient.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', currentProfile.id).is('read_at', null)
     await refresh()
   }
 
@@ -1958,7 +2309,7 @@ function StudentSettings() {
 
   const handlePasswordUpdate = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!supabase) return
+    if (!apiClient) return
     if (newPassword.length < 8) {
       setError('Password must be at least 8 characters long.')
       return
@@ -1971,7 +2322,7 @@ function StudentSettings() {
     setError('')
     setSuccess('')
     try {
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+      const { error: updateError } = await apiClient.auth.updateUser({ password: newPassword })
       if (updateError) throw updateError
       setSuccess('Password updated securely.')
       setNewPassword('')
@@ -2031,10 +2382,18 @@ function SimpleForm({ fields, button, onSubmit, selectFields = {} }: { fields: s
   const [submitting, setSubmitting] = useState(false)
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const form = event.currentTarget
     setError('')
     setSubmitting(true)
-    try { await onSubmit(new FormData(event.currentTarget)); event.currentTarget.reset() }
-    catch (submissionError: unknown) { setError(submissionError instanceof Error ? submissionError.message : 'Unable to submit this form.') }
+    try { await onSubmit(new FormData(form)); form.reset() }
+    catch (submissionError: unknown) {
+      const message = submissionError instanceof Error
+        ? submissionError.message
+        : typeof submissionError === 'object' && submissionError !== null && 'message' in submissionError && typeof submissionError.message === 'string'
+          ? submissionError.message
+          : 'Unable to submit this form.'
+      setError(message)
+    }
     finally { setSubmitting(false) }
   }
   return <form onSubmit={submit}>{fields.map((field, i) => <label key={field}>{field}{i === 0 || i === 1 ? <span className="required">*</span> : null}{selectFields[field] ? <select name={field} required={i < 2} defaultValue=""><option value="" disabled>{selectFields[field].placeholder}</option>{selectFields[field].options.map(option => <option key={option} value={option}>{option}</option>)}</select> : field.toLowerCase().includes('message') || field.toLowerCase().includes('idea') || field.toLowerCase().includes('help') || field.toLowerCase().includes('cover') ? <textarea name={field} required={i < 2} placeholder={field} rows={4} /> : <input name={field} required={i < 2} type={field.toLowerCase().includes('email') ? 'email' : field.toLowerCase().includes('date') ? 'date' : field.toLowerCase().includes('password') ? 'password' : 'text'} placeholder={field} />}</label>)}{error && <p className="error-text">{error}</p>}<button className="button button-primary" type="submit" disabled={submitting}>{submitting ? 'Sending…' : button} <ArrowRight size={16} /></button></form>

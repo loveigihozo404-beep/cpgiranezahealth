@@ -9,8 +9,8 @@
 // the widget passes in as `AssistantContext`) and the REAL routes of this app,
 // so the assistant never invents prices, services, requirements or policies and
 // always degrades to "here is how to get around / contact the team" instead of a
-// cold "I don't know". The same public context is also fed to the Edge Function
-// as the grounding source for the live AI (see supabase/functions/ai-assistant).
+// cold "I don't know". The widget uses this offline answer engine and makes no
+// request to a hosted AI function.
 //
 // Link markers: text wrapped as [[Label|/path]] is rendered by the widget as an
 // in-app link (React Router <Link>) or, for absolute URLs, a normal anchor.
@@ -79,7 +79,7 @@ export function normalize(text: string): string {
 // chosen a language. Once a language is picked manually it is always respected.
 export function detectLang(text: string): Lang | null {
   const n = ' ' + normalize(text) + ' '
-  const rw = ['muraho', 'mwiriwe', 'ndashaka', 'nshaka', 'ngufasha', 'nyabuneka', 'nyamuneka', 'murakoze', 'ninde', 'amakuru', 'nababona', 'nabagera', 'niyihe', 'ayahe', 'ijambo', 'kwiyandikisha', 'serivisi', 'urupapuro', 'inkiko']
+  const rw = ['muraho', 'mwiriwe', 'ndashaka', 'nshaka', 'ngufasha', 'nyabuneka', 'nyamuneka', 'murakoze', 'ninde', 'amakuru', 'nababona', 'nabagera', 'niyihe', 'ayahe', 'ijambo', 'kwiyandikisha', 'niyandikisha', 'serivisi', 'urupapuro', 'inkiko']
   const fr = ['bonjour', 'salut', 'comment', 'quels', 'quel', 'quelle', 'programme', 'postuler', 'admission', 'candidature', 'domicile', 'soins', 'contact', 'compte', 'connexion', 'merci', 'suis', 'avoir', 'trouver', 'inscrire']
   const en = ['hello', 'hi', 'how', 'what', 'where', 'apply', 'course', 'program', 'help', 'home care', 'account', 'contact', 'thank', 'price', 'fee', 'offer', 'find']
   // Score each language by distinct keyword hits; ties resolve rw > fr > en.
@@ -117,7 +117,7 @@ type Intent =
 const INTENT_KEYWORDS: Record<Intent, string[]> = {
   greeting: ['hello', 'good morning', 'good evening', 'bonsoir', 'muraho', 'mwiriwe', 'bonjour', 'salut', 'coucou'],
   thanks: ['thank', 'thanks', 'murakoze', 'merci', 'ndakoze'],
-  admissions: ['apply', 'application', 'admission', 'enroll', 'enrol', 'entrance', 'how to apply', 'postuler', 'candidature', 'candidat', 'inscrire', 'inscription', 's inscrire', 's inscrire', 'candidater', 'kwiyandikisha', 'kuremera', 'gusaba ikibanza', 'porogaramu', 'nusaba', 'iyandikishe', 'kwandikisha'],
+  admissions: ['apply', 'application', 'admission', 'enroll', 'enrol', 'entrance', 'how to apply', 'postuler', 'candidature', 'candidat', 'inscrire', 'inscription', 's inscrire', 's inscrire', 'candidater', 'kwiyandikisha', 'niyandikisha', 'kuremera', 'gusaba ikibanza', 'porogaramu', 'nusaba', 'iyandikishe', 'kwandikisha'],
   status: ['status', 'track', 'tracking', 'reference', 'progress', 'result', 'suivre', 'suivi', 'statut', 'avancement', 'imerere', 'nomero', 'irambura', 'reba aho', 'aho ageze'],
   courses: ['course', 'courses', 'program', 'programme', 'programmes', 'training', 'first aid', 'class', 'curricul', 'study', 'cours', 'formation', 'formations', 'amahugurwa', 'isomo', 'amasomo', 'masomo', 'somo', 'imyigire', 'porogaramu'],
   homecare: ['home care', 'home-care', 'homecare', 'home health', 'elderly', 'nursing at home', 'caregiver', 'at home', 'domicile', 'soins', 'a domicile', 'ingo', 'kurwaza', 'mu ngo', 'ubuke'],

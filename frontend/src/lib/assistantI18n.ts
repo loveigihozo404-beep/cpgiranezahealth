@@ -2,9 +2,8 @@
 // AI Assistant — language + UI strings (Kinyarwanda / English / French)
 //
 // This module is intentionally free of React and network calls so it can be
-// reused by both the widget UI and the offline answer engine. Nothing here is
-// a secret and none of it is used to talk to the AI provider directly — the
-// provider key lives ONLY in the Supabase Edge Function (server-side).
+// reused by both the widget UI and the offline answer engine. The widget does
+// not call an external AI provider or require a provider key.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type Lang = 'rw' | 'en' | 'fr'

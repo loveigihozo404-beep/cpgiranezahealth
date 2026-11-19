@@ -4,7 +4,7 @@ import { ArrowRight, BadgeCheck, BookOpen, CalendarDays, CheckCircle2, Clipboard
 import { fetchAdmissionsProgrammes } from './admissionsApi'
 import { AdmissionsHelpBand, AdmissionsHero, AdmissionsSectionHead, ApplyCTA, ProgrammeCatalogue, RequiredDocumentsList } from './AdmissionsShared'
 import { admissionsFaqs, FaqList } from './AdmissionsInfo'
-import { ADMISSIONS_DEFAULTS, useSiteContent } from '../lib/siteContent'
+import { ADMISSIONS_DEFAULTS, MEDIA_DEFAULTS, useSiteContent } from '../lib/siteContent'
 
 function useProgrammeCount(): number | null {
   const [count, setCount] = useState<number | null>(null)
@@ -19,6 +19,7 @@ function useProgrammeCount(): number | null {
 }
 
 export function AdmissionsLanding() {
+  const media = useSiteContent('content.media', MEDIA_DEFAULTS)
   const admissions = useSiteContent('content.admissions', ADMISSIONS_DEFAULTS)
   const programmeCount = useProgrammeCount()
 
@@ -111,7 +112,7 @@ export function AdmissionsLanding() {
           <AdmissionsSectionHead eyebrow="Choose your pathway" title="Undergraduate and postgraduate admissions." text="Each pathway has its own entry requirements and programme catalogue. Pick the one that matches where you are today." />
           <div className="adm-grid-2">
             <article className="adm-level-card">
-              <img src="https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=1200&q=86" alt="Learners in a first aid training session" />
+              <img src={media.admissionUndergraduate} alt="Learners in a first aid training session" />
               <div className="adm-level-card-body">
                 <span className="adm-pill">Undergraduate</span>
                 <h3>Certificate and diploma pathways</h3>
@@ -127,7 +128,7 @@ export function AdmissionsLanding() {
               </div>
             </article>
             <article className="adm-level-card">
-              <img src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=86" alt="Healthcare professionals reviewing patient notes" />
+              <img src={media.admissionPostgraduate} alt="Healthcare professionals reviewing patient notes" />
               <div className="adm-level-card-body">
                 <span className="adm-pill alt">Postgraduate</span>
                 <h3>Advanced and specialist pathways</h3>

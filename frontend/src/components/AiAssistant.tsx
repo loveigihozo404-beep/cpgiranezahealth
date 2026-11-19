@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Bot, MessageCircle, Send, Sparkles, X } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import { useSiteContent, CONTACT_DEFAULTS, ABOUT_DEFAULTS, HOMECARE_DEFAULTS, ADMISSIONS_DEFAULTS, ENROLL_DEFAULTS, HOME_DEFAULTS } from '../lib/siteContent'
 import { LANGS, STARTERS, UI, PUBLIC_SITE_URL, isLang, type Lang } from '../lib/assistantI18n'
 import { detectLang, getOfflineAnswer, sanitizeAssistantText, type AssistantContext } from '../lib/assistantKnowledge'
@@ -10,7 +9,6 @@ type Msg = { role: 'user' | 'assistant'; text: string }
 
 const LS_LANG = 'cpg-ai-lang'
 const LS_MANUAL = 'cpg-ai-lang-manual'
-const MAX_MSGS = 8
 const MAX_LEN = 1500
 
 function readInitialLang(): Lang {
@@ -162,24 +160,7 @@ export default function AiAssistant() {
     setInput('')
     setBusy(true)
 
-    let reply = ''
-    try {
-      if (supabase) {
-        const payload = history
-          .slice(-MAX_MSGS)
-          .map((m) => ({ role: m.role, content: m.text.slice(0, MAX_LEN) }))
-        const { data, error } = await supabase.functions.invoke('ai-assistant', {
-          body: { messages: payload, language: effectiveLang, context },
-        })
-        if (!error && data && typeof (data as { reply?: unknown }).reply === 'string') {
-          reply = (data as { reply: string }).reply.trim()
-        }
-      }
-    } catch {
-      reply = ''
-    }
-
-    if (!reply) reply = getOfflineAnswer(text, effectiveLang, context)
+    let reply = getOfflineAnswer(text, effectiveLang, context)
     // Harden the reply before display: never leak a dev/localhost URL and keep
     // links on our own site as internal routes that resolve in production.
     reply = sanitizeAssistantText(reply, context.siteUrl)

@@ -33,7 +33,7 @@
 
 /* Shared page building blocks ---------------------------------------------- */
 .adm-shell { background: #f7faf9; }
-.adm-hero { position: relative; isolation: isolate; overflow: hidden; padding: 92px 0 78px; color: #fff; background: linear-gradient(105deg, rgba(8, 43, 58, .9), rgba(8, 43, 58, .58) 62%, rgba(8, 43, 58, .72)), url('https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=2000&q=88') center 40%/cover no-repeat; }
+.adm-hero { position: relative; isolation: isolate; overflow: hidden; padding: 92px 0 78px; color: #fff; background: linear-gradient(105deg, rgba(8, 43, 58, .9), rgba(8, 43, 58, .58) 62%, rgba(8, 43, 58, .72)), var(--site-media-admissions-hero, url('https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=2000&q=88')) center 40%/cover no-repeat; }
 .adm-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 82% 12%, rgba(20, 184, 197, .28), transparent 42%); pointer-events: none; }
 .adm-hero .eyebrow { color: #91ebe0; }
 .adm-hero h1 { max-width: 760px; margin: 18px 0 20px; color: #fff; font: 800 clamp(40px, 5vw, 66px) Manrope, sans-serif; letter-spacing: -.04em; line-height: 1.03; text-shadow: 0 3px 22px rgba(0, 0, 0, .25); }
@@ -249,7 +249,7 @@
 .adm-cta-actions .button-light { background: #fff; }
 
 /* Contact / help band ------------------------------------------------------ */
-.adm-help-band { position: relative; overflow: hidden; border-radius: 22px; padding: 42px; color: #fff; background: linear-gradient(112deg, rgba(8, 43, 58, .94), rgba(9, 90, 104, .86)), url('https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1600&q=84') center/cover no-repeat; }
+.adm-help-band { position: relative; overflow: hidden; border-radius: 22px; padding: 42px; color: #fff; background: linear-gradient(112deg, rgba(8, 43, 58, .94), rgba(9, 90, 104, .86)), var(--site-media-admissions-help, url('https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1600&q=84')) center/cover no-repeat; }
 .adm-help-band h2 { color: #fff; margin: 10px 0 12px; font-size: clamp(26px, 3vw, 38px); }
 .adm-help-band p { color: rgba(255, 255, 255, .82); max-width: 560px; }
 .adm-help-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }

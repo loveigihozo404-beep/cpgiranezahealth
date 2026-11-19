@@ -1,0 +1,24 @@
+.course-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 17px;
+}
+
+.course-card-actions .card-link {
+  margin-top: 0;
+}
+
+.course-download-button {
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.course-download-error {
+  margin-top: 10px;
+  color: #a34235;
+  font-size: 12px;
+  line-height: 1.5;
+}

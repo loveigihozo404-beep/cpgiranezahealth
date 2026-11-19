@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from './supabase'
+import { apiClient } from './apiClient'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Site content (CMS)
 //
-// Editable website content is stored in public.site_settings under the
-// "content.*" and "brand.*" keys (see backend/admin_upgrade.sql, PART 4, which
-// grants the public website read access to exactly those keys). Every area
+// Editable website content is stored in the MySQL site_settings table under
+// the "content.*" and "brand.*" keys and read through the PHP API. Every area
 // below ships with the original on-page copy as its default, so the public
 // website renders identically until an administrator saves a change.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -93,6 +92,44 @@ export type AdmissionsContent = {
 
 export type BrandContent = {
   logoUrl: string
+}
+
+export type MediaContent = {
+  galleryVideo: string
+  homeHeroBackground: string
+  homeHeroSlide1: string
+  homeHeroSlide2: string
+  homeHeroSlide3: string
+  homeHeroSlide4: string
+  homeHeroSlide5: string
+  homeStoryEmergency: string
+  homeStoryCare: string
+  homeStorySkills: string
+  serviceIntro: string
+  pageIntro: string
+  coursesIntro: string
+  careersIntro: string
+  courseDetail: string
+  careerApplication: string
+  authBackground: string
+  contactBackground: string
+  admissionsHero: string
+  admissionsHelp: string
+  admissionUndergraduate: string
+  admissionPostgraduate: string
+  careerPhoto1: string
+  careerPhoto2: string
+  careerPhoto3: string
+  courseFallback: string
+  newsFallback1: string
+  newsFallback2: string
+  newsFallback3: string
+  galleryFallback1: string
+  galleryFallback2: string
+  galleryFallback3: string
+  galleryFallback4: string
+  galleryFallback5: string
+  galleryFallback6: string
 }
 
 // ── Defaults (the current website copy — nothing changes until edited) ──────
@@ -253,10 +290,86 @@ export const BRAND_DEFAULTS: BrandContent = {
   logoUrl: '/cp-giraneza-health-logo.png',
 }
 
+export const MEDIA_DEFAULTS: MediaContent = {
+  galleryVideo: '',
+  homeHeroBackground: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=2200&q=95',
+  homeHeroSlide1: 'https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=2200&q=90',
+  homeHeroSlide2: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=2200&q=90',
+  homeHeroSlide3: 'https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=2200&q=90',
+  homeHeroSlide4: 'https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=2200&q=90',
+  homeHeroSlide5: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=2200&q=90',
+  homeStoryEmergency: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=88',
+  homeStoryCare: 'https://images.unsplash.com/photo-1559757175-0eb30cd8c063?auto=format&fit=crop&w=800&q=88',
+  homeStorySkills: 'https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=800&q=88',
+  serviceIntro: 'https://images.unsplash.com/photo-1576765608866-5b51046452be?auto=format&fit=crop&w=1800&q=86',
+  pageIntro: 'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=1800&q=82',
+  coursesIntro: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=2200&q=90',
+  careersIntro: 'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=2200',
+  courseDetail: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJjULKRRp8OfLO8A7xwDA7yPWlP6EBT6-3E-j44tNGFg&s=10',
+  careerApplication: 'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=88',
+  authBackground: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1800&q=88',
+  contactBackground: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1800&q=88',
+  admissionsHero: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=2000&q=88',
+  admissionsHelp: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1600&q=84',
+  admissionUndergraduate: 'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=1200&q=86',
+  admissionPostgraduate: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=86',
+  careerPhoto1: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1800&q=88',
+  careerPhoto2: 'https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=1800&q=88',
+  careerPhoto3: 'https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=1800&q=88',
+  courseFallback: 'https://images.unsplash.com/photo-1576765608866-5b51046452be?auto=format&fit=crop&w=900&q=80',
+  newsFallback1: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=800&q=80',
+  newsFallback2: 'https://images.unsplash.com/photo-1559757175-0eb30cd8c063?auto=format&fit=crop&w=800&q=80',
+  newsFallback3: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=800&q=80',
+  galleryFallback1: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=800&q=80',
+  galleryFallback2: 'https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=800&q=80',
+  galleryFallback3: 'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=800&q=80',
+  galleryFallback4: 'https://images.unsplash.com/photo-1516841273335-e39b37888115?auto=format&fit=crop&w=800&q=80',
+  galleryFallback5: 'https://images.unsplash.com/photo-1559757175-0eb30cd8c063?auto=format&fit=crop&w=800&q=80',
+  galleryFallback6: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=800&q=80',
+}
+
+export const MEDIA_ITEMS: Array<{ key: keyof MediaContent; label: string }> = [
+  { key: 'homeHeroBackground', label: 'Home hero background' },
+  { key: 'homeHeroSlide1', label: 'Home hero slideshow · 1' },
+  { key: 'homeHeroSlide2', label: 'Home hero slideshow · 2' },
+  { key: 'homeHeroSlide3', label: 'Home hero slideshow · 3' },
+  { key: 'homeHeroSlide4', label: 'Home hero slideshow · 4' },
+  { key: 'homeHeroSlide5', label: 'Home hero slideshow · 5' },
+  { key: 'homeStoryEmergency', label: 'Home story · Emergency response' },
+  { key: 'homeStoryCare', label: 'Home story · Home care' },
+  { key: 'homeStorySkills', label: 'Home story · Clinical skills' },
+  { key: 'serviceIntro', label: 'Home care page header' },
+  { key: 'pageIntro', label: 'General page header' },
+  { key: 'coursesIntro', label: 'Courses page header' },
+  { key: 'careersIntro', label: 'Careers page header' },
+  { key: 'courseDetail', label: 'Course detail page' },
+  { key: 'careerApplication', label: 'Career application panel' },
+  { key: 'authBackground', label: 'Sign-in and registration page' },
+  { key: 'contactBackground', label: 'Contact page background' },
+  { key: 'admissionsHero', label: 'Admissions page header' },
+  { key: 'admissionsHelp', label: 'Admissions help panel' },
+  { key: 'admissionUndergraduate', label: 'Undergraduate admissions card' },
+  { key: 'admissionPostgraduate', label: 'Postgraduate admissions card' },
+  { key: 'careerPhoto1', label: 'Careers slideshow · 1' },
+  { key: 'careerPhoto2', label: 'Careers slideshow · 2' },
+  { key: 'careerPhoto3', label: 'Careers slideshow · 3' },
+  { key: 'courseFallback', label: 'Course image fallback' },
+  { key: 'newsFallback1', label: 'News image fallback · 1' },
+  { key: 'newsFallback2', label: 'News image fallback · 2' },
+  { key: 'newsFallback3', label: 'News image fallback · 3' },
+  { key: 'galleryFallback1', label: 'Gallery image fallback · 1' },
+  { key: 'galleryFallback2', label: 'Gallery image fallback · 2' },
+  { key: 'galleryFallback3', label: 'Gallery image fallback · 3' },
+  { key: 'galleryFallback4', label: 'Gallery image fallback · 4' },
+  { key: 'galleryFallback5', label: 'Gallery image fallback · 5' },
+  { key: 'galleryFallback6', label: 'Gallery image fallback · 6' },
+]
+
 // ── Key registry (used by the Admin > Website Content editors) ──────────────
 
 export const CONTENT_AREAS: Array<{ key: string; label: string; description: string; preview: string }> = [
   { key: 'content.home', label: 'Home', description: 'Hero title, description, calls to action and image', preview: '/' },
+  { key: 'content.media', label: 'Images & Video', description: 'Replace shared website photos and upload a gallery video', preview: '/' },
   { key: 'content.about', label: 'About Us', description: 'Heading, introduction and values', preview: '/about' },
   { key: 'content.homecare', label: 'Home Care', description: 'Introduction, service list and enquiry text', preview: '/home-care' },
   { key: 'content.admissions', label: 'Admissions', description: 'Overview, pathways, requirements, dates and FAQs', preview: '/admissions' },
@@ -299,7 +412,7 @@ const rawCache = new Map<string, unknown>()
 const pending = new Map<string, Promise<unknown>>()
 
 async function fetchStoredValue(key: string): Promise<unknown> {
-  const client = supabase
+  const client = apiClient
   if (!client) return null
   if (rawCache.has(key)) return rawCache.get(key)
   if (pending.has(key)) return pending.get(key)
@@ -358,18 +471,18 @@ export function useSiteContent<T extends object>(key: string, defaults: T): T {
 
 /** Saves one content area (admin only — enforced by site_settings RLS). */
 export async function saveSiteContent(key: string, value: unknown): Promise<void> {
-  if (!supabase) throw new Error('Supabase is not configured.')
-  const { error } = await supabase
+  if (!apiClient) throw new Error('The PHP API is unavailable.')
+  const { error } = await apiClient
     .from('site_settings')
-    .upsert({ key, value: value as never, updated_at: new Date().toISOString() })
+    .upsert({ key, value: value as never, updated_at: new Date().toISOString() }, { onConflict: 'key' })
   if (error) throw error
   rawCache.set(key, value)
 }
 
 /** Removes a stored override so the area returns to its original copy. */
 export async function resetSiteContent(key: string): Promise<void> {
-  if (!supabase) throw new Error('Supabase is not configured.')
-  const { error } = await supabase.from('site_settings').delete().eq('key', key)
+  if (!apiClient) throw new Error('The PHP API is unavailable.')
+  const { error } = await apiClient.from('site_settings').delete().eq('key', key)
   if (error) throw error
   rawCache.delete(key)
 }
