@@ -9,7 +9,7 @@ This runbook is for an **empty, isolated Preview database only**. It does not mi
 - `frontend/api/_lib/db.ts` uses `@neondatabase/serverless` and reads server-only `DATABASE_URL`.
 - `frontend/api/_lib/env.ts` also requires `CPGH_RATE_LIMIT_KEY` (32 bytes minimum) for API configuration and rejects loopback PostgreSQL URLs in Vercel Preview/Production.
 - The local `cpgh_*` bridge is not the Vercel driver and accepts loopback isolated databases only.
-- `frontend/vercel.json` rewrites legacy media paths to API handlers and schedules `/api/cron/email` every minute. Email worker authorization accepts `CPGH_EMAIL_WORKER_SECRET` or `CRON_SECRET` (both must be at least 32 bytes). Confirm the project's Vercel plan supports the configured cron cadence before relying on it.
+- `frontend/vercel.json` rewrites legacy media paths to API handlers and intentionally defines no Vercel cron. Hobby rejects schedules more frequent than daily, while Preview verification/reset mail needs prompt processing. The `/api/cron/email` handler remains available for a separately configured external scheduler. It always requires `CPGH_EMAIL_WORKER_SECRET` or `CRON_SECRET`; when QStash signing keys are configured, it also verifies the signed request.
 
 ## Environment variables
 
@@ -35,6 +35,7 @@ Add values through Vercel **Project Settings → Environment Variables**, scoped
 | `CPGH_MAIL_FROM_NAME` | Email delivery | Display name; defaults to `CP Giraneza Health`. |
 | `CPGH_EMAIL_OUTBOX_KEY` | Encrypting queued verification/reset codes | Secret, base64 for exactly 32 bytes. Keep consistent for the lifetime of any outbox rows; do not copy a production key into Preview. |
 | `CPGH_EMAIL_WORKER_SECRET` **or** `CRON_SECRET` | Email worker authorization | Secret, random, at least 32 bytes. Use one supported variable. |
+| `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY` | QStash request-signature validation | Server-only keys. Set both together; the worker fails closed if only one is configured. |
 | `CPGH_GOOGLE_CLIENT_ID` | Optional Google sign-in API verification | Public client ID, not a client secret. |
 | `VITE_GOOGLE_CLIENT_ID` | Optional Google sign-in browser UI | Public client ID only. Vite variables are bundled into browser code. |
 
@@ -93,7 +94,7 @@ After a Preview exists, run this manual hosted matrix using synthetic accounts a
 | Student | Student reads own profile, updates allowed fields, and cannot access another student's private rows or admin-only routes. |
 | Admin | Admin login; list/create/update/delete only disposable records; verify non-admin receives 403/denial on each admin route. |
 | CRUD/permissions | Exercise each enabled table/RPC with allowed fields, role checks, ownership scoping, FK restrictions, and audit records. Delete all test records only after their references are cleared. |
-| Email | Verify encrypted outbox queue, worker authorization, one approved test delivery, retry/failure behavior, and cron invocation. Never use real user addresses. |
+| Email | Verify the encrypted outbox queue, Bearer authorization, QStash signature validation, one approved test delivery, retry behavior, and QStash delivery logs. Never use real user addresses. |
 | File storage | Use a Preview bucket; upload a harmless synthetic file, verify content/type/size checks, owner/admin access controls, signed download and deletion. Never use the production bucket. |
 | Reconnect/runtime | Repeat health/auth after idle period; inspect function errors and Neon connection limits/region. |
 

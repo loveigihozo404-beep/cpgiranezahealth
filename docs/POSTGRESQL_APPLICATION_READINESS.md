@@ -70,9 +70,10 @@ Set server-only values in the Vercel project's environment settings after the da
 | `CPGH_UPLOAD_SIGNING_KEY` | Random secret for upload claims. |
 | `CPGH_EMAIL_PROVIDER`, `CPGH_BREVO_API_KEY`, `CPGH_MAIL_FROM`, `CPGH_MAIL_FROM_NAME` | Required for Brevo email delivery. |
 | `CPGH_EMAIL_OUTBOX_KEY` | Base64-encoded 32-byte key used to encrypt queued verification/reset codes. Preserve the existing value through a migration. |
-| `CPGH_EMAIL_WORKER_SECRET` or `CRON_SECRET` | Secret authorization for the email worker/cron route. |
+| `CPGH_EMAIL_WORKER_SECRET` or `CRON_SECRET` | Secret Bearer authorization for the email worker route; at least 32 bytes. |
+| `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Set both server-only keys to require QStash signature validation in addition to Bearer authorization. |
 
-These values do not constitute deployment authorization. Verify provider networking, TLS, connection limits, cron plan/cadence, storage, email, and OAuth settings in an isolated Preview before a separately approved deployment.
+These values do not constitute deployment authorization. Verify provider networking, TLS, connection limits, external QStash scheduling, storage, email, and OAuth settings in an isolated Preview before a separately approved deployment.
 
 ## Local PHP/MariaDB compatibility inventory
 

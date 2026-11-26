@@ -9,7 +9,7 @@ This checklist is preparation only. It does not authorize staging, committing, p
 Set Vercel Root Directory to `frontend`, so these files are inside the project root:
 
 - `frontend/package.json` and `frontend/package-lock.json` — Vite build, Neon and bcrypt dependencies, checks.
-- `frontend/vercel.json` — Vite build/output, media rewrites, and the production email cron definition.
+- `frontend/vercel.json`: Vite build/output and media rewrites. It intentionally has no Vercel cron; schedule the email worker externally with QStash after Preview resources are authorized.
 - `frontend/api/index.ts`, `frontend/api/[...path].ts`, and all `frontend/api/_lib/*.ts` — Node API entry points, Neon adapter, authentication, permissions, CRUD/RPC, email and storage handlers.
 - Local PostgreSQL development is provided by `frontend/scripts/local-api-server.ts`, outside Vercel's discovered `api/` tree. A guarded one-time Admin bootstrap utility is `frontend/scripts/bootstrap-preview-admin.ts`.
 - `frontend/scripts/preview-admin-guard.ts` and `frontend/api-tests/preview-admin-guard.test.ts` enforce and test the bootstrap utility's Preview target checks.
@@ -56,7 +56,7 @@ Configure values in **Project → Settings → Environment Variables**, scoped t
 | `CPGH_UPLOAD_SIGNING_KEY` | Preview-only random signing key for uploads. |
 | `CPGH_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID` | Optional; matching public OAuth client ID values only if Google sign-in is in scope. `VITE_GOOGLE_CLIENT_ID` is public browser config, never a client secret. |
 
-Do not copy production email-outbox keys, provider credentials, R2 keys, or real account data into Preview. `Vercel crons` in `vercel.json` are a Production cron configuration; do not expect it to dispatch Preview outbox jobs. For Preview, invoke the worker only through a separately authorized, controlled test action with the Preview worker secret and test mailbox. Never trigger Production worker routes as part of Preview tests.
+Do not copy production email-outbox keys, provider credentials, R2 keys, or real account data into Preview. Vercel Cron targets Production and is not a Preview scheduler. For Preview, use a separate QStash schedule with the Preview callback URL, Preview Bearer secret, Preview database, and approved test mailbox. Do not activate that schedule until Preview email configuration is verified. Never trigger Production worker routes as part of Preview tests.
 
 ## Neon isolation and empty-target check (before any DDL)
 
@@ -97,7 +97,7 @@ Do not copy production email-outbox keys, provider credentials, R2 keys, or real
 3. **Admin setup:** run `npm run bootstrap:preview-admin` interactively only after the hosted Neon Preview database is isolated and migrated. For this local CLI process, set `VERCEL_ENV=preview`, `CPGH_PREVIEW_ADMIN_BOOTSTRAP=I_CONFIRM_PREVIEW_ONLY`, `CPGH_PREVIEW_DATABASE_HOST`, `CPGH_PREVIEW_DATABASE_NAME`, and `CPGH_PREVIEW_DATABASE_USER` to the exact Neon Preview identity; use the Preview-only `DATABASE_URL`. These bootstrap guard variables are local process settings, not public Vercel deployment variables. The tool requires a non-superuser role, matching Neon host/database/role, no existing Admin, and an `@example.invalid` synthetic email. Password input is hidden and only a bcrypt hash is stored. Never run against Production or a real-account database.
 4. **Admin and student permissions:** with the synthetic accounts, test allowed CRUD and denied routes/fields; student ownership isolation; admin-only operations; last-admin protection; audit events; FK-restricted deletes. Use disposable records only.
 5. **Storage:** use the Preview R2 bucket; test a harmless synthetic upload, type/size validation, signed retrieval, owner/admin authorization, and deletion. Verify Preview-origin CORS and that the Production bucket is not selected.
-6. **Email worker:** use only the test provider configuration/test mailbox. Verify authorized dispatch, queued/sent state, retry/error handling, and no code/secret logging. Cron scheduling is not Preview evidence.
+6. **Email worker:** use only the test provider configuration/test mailbox. Verify authorized QStash dispatch and signature, queued/sent state, retry/error handling, and no code/secret logging. Preview email scheduling is not configured by Vercel Cron.
 7. **Stability:** repeat health/auth after idle and inspect Vercel function errors, Neon connectivity/limits, CORS, and safe logs. Record Preview deployment ID and Neon branch name, never secrets or personal data.
 
 ## Current blockers

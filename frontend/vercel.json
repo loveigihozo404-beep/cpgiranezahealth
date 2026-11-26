@@ -12,11 +12,5 @@
       "source": "/uploads/videos/:filename",
       "destination": "/api/media/videos/:filename"
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/email",
-      "schedule": "* * * * *"
-    }
   ]
 }

@@ -12,7 +12,7 @@ The repository configuration and checked-in layout support the frontend as Verce
 - Build command: `npm run build`
 - Output directory: `dist`
 - API functions: `frontend/api/` (includes the catch-all `[...path].ts`)
-- SPA behavior: Vercel’s Vite framework handling; `frontend/vercel.json` keeps the two legacy media rewrites and the email cron.
+- SPA behavior: Vercel Vite framework handling; `frontend/vercel.json` keeps the two legacy media rewrites and has no cron. The email worker is scheduled externally with QStash.
 
 Confirm the actual existing Vercel settings before changing any project configuration. The report does not inspect the Vercel dashboard.
 
@@ -47,7 +47,8 @@ Use `frontend/.env.example` as a variable-name checklist. Add values in the Verc
 | `CPGH_EMAIL_PROVIDER` | Server | `brevo` (optional; only Brevo is implemented). |
 | `CPGH_BREVO_API_KEY` | Server | Brevo transactional REST API key; SMTP credentials are not interchangeable. |
 | `CPGH_MAIL_FROM`, `CPGH_MAIL_FROM_NAME` | Server | Verified sender identity. |
-| `CPGH_EMAIL_WORKER_SECRET` or `CRON_SECRET` | Server | Bearer authorization for the email cron. |
+| `CPGH_EMAIL_WORKER_SECRET` or `CRON_SECRET` | Server | Bearer authorization for the external email worker scheduler. |
+| `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Server | Both QStash signing keys; when set, the worker requires a valid signature in addition to Bearer authorization. |
 | `VITE_GOOGLE_CLIENT_ID` | Browser | Public Google OAuth Web Client ID only. |
 | `VITE_API_BASE_URL` | Browser, optional | Leave empty for same-origin `/api`; set only for a separate local API. |
 | `VITE_API_TIMEOUT_MS` | Browser, optional | API request timeout; default 15000 ms. |
@@ -59,7 +60,7 @@ Use `frontend/.env.example` as a variable-name checklist. Add values in the Verc
 3. Configure R2 CORS for the exact Preview origin. Permit only required `PUT` upload requests and `Content-Type`; keep the bucket private. Add lifecycle expiration for abandoned `cpgh/pending/` objects.
 4. Configure an authorized Brevo sender/key and worker secret. Keep email pointed at owner-controlled test addresses during Preview.
 5. Create a Vercel Preview deployment only after the owner explicitly approves deployment. Run health, auth, CRUD, direct upload, private access denial, media, and email acceptance checks against Preview.
-6. Review logs for secret/personal-data leakage. Confirm cron execution and outbox state without exposing verification codes.
+6. Review logs for secret/personal-data leakage. Confirm QStash delivery and outbox state without exposing verification codes.
 
 ## Troubleshooting
 
@@ -75,7 +76,7 @@ Use `frontend/.env.example` as a variable-name checklist. Add values in the Verc
 - [ ] Authoritative MariaDB schema and `api_sessions` discrepancy resolved.
 - [ ] Migration reviewed and tested on disposable PostgreSQL; all column mappings and data conversion rules approved.
 - [ ] Data migration and password-hash compatibility rehearsal approved using a protected backup copy and controlled process (outside this local-only task).
-- [ ] Production Neon, R2, Brevo, Google, Vercel cron, and CORS settings independently reviewed.
+- [ ] Production Neon, R2, Brevo, Google, QStash scheduling, and CORS settings independently reviewed.
 - [ ] Preview smoke tests pass with synthetic users and files.
 - [ ] Backup, rollback plan, DNS/domain, monitoring, and owner signoff ready.
 - [ ] Production deployment separately approved. This task did not deploy or access production.
