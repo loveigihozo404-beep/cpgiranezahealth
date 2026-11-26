@@ -5,11 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:api:postgres": "node --experimental-strip-types scripts/local-api-server.ts",
+    "bootstrap:preview-admin": "node --experimental-strip-types scripts/bootstrap-preview-admin.ts",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.api.json && tsc --noEmit -p tsconfig.api-tests.json",
+    "test:api": "node --experimental-strip-types api-tests/run.ts",
+    "test:postgres": "node --experimental-strip-types api-tests/run.ts",
+    "verify:schema": "node db/scripts/verify-schema.mjs && node db/scripts/verify-migration-compatibility.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "bcryptjs": "^3.0.3",
     "lucide-react": "^0.468.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -17,8 +24,11 @@
     "react-router-dom": "^7.18.3"
   },
   "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "pg": "^8.23.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   }

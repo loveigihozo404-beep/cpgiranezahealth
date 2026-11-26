@@ -1,5 +1,11 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim()
-  || (import.meta.env.DEV ? 'http://127.0.0.1:4001/api' : '/api')
+import { uploadDirectFile } from './directUpload'
+
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim()
+const localApiDriver = ((import.meta.env.VITE_API_DRIVER as string | undefined)?.trim().toLowerCase() || 'mariadb')
+const API_BASE = configuredApiBase
+  || (import.meta.env.DEV && localApiDriver === 'postgres'
+    ? 'http://127.0.0.1:4002/api'
+    : import.meta.env.DEV ? 'http://127.0.0.1:4001/api' : '/api')
 const AUTH_STORAGE_KEY = 'cpgh_session'
 const AUTH_REQUEST_KEY = 'cpgh_auth_idempotency'
 const authIdempotencyKeys = new Map<string, string>()
@@ -202,9 +208,11 @@ export async function uploadSiteImage(file: File) {
     throw new Error('Choose a JPEG, PNG, WebP, or GIF image.')
   }
 
-  const form = new FormData()
-  form.append('image', file)
-  const result = await apiFetch('/uploads/images', { method: 'POST', body: form })
+  const result = await uploadDirectFile(
+    file,
+    async () => apiFetch('/uploads/images', { method: 'POST', body: JSON.stringify({ action: 'create-upload', name: file.name, type: file.type, size: file.size }) }),
+    async uploadToken => apiFetch('/uploads/images', { method: 'POST', body: JSON.stringify({ action: 'complete-upload', uploadToken }) }, 120_000),
+  )
   const apiOrigin = API_BASE.replace(/\/api\/?$/, '') || window.location.origin
   return {
     url: new URL(result.url, apiOrigin).toString(),
@@ -222,9 +230,13 @@ export async function uploadSiteVideo(file: File) {
     throw new Error('Choose an MP4, WebM, or Ogg video.')
   }
 
-  const form = new FormData()
-  form.append('video', file)
-  const result = await apiFetch('/uploads/videos', { method: 'POST', body: form }, 120000)
+  const result = await uploadDirectFile(
+    file,
+    async () => apiFetch('/uploads/videos', { method: 'POST', body: JSON.stringify({ action: 'create-upload', name: file.name, type: file.type, size: file.size }) }),
+    async uploadToken => apiFetch('/uploads/videos', { method: 'POST', body: JSON.stringify({ action: 'complete-upload', uploadToken }) }, 120_000),
+    fetch,
+    300_000,
+  )
   const apiOrigin = API_BASE.replace(/\/api\/?$/, '') || window.location.origin
   return {
     url: new URL(result.url, apiOrigin).toString(),
@@ -403,7 +415,7 @@ const auth = {
       writeStoredSession(session)
       return { data: { user: data.user, session }, error: null }
     } catch (error: unknown) {
-      return { data: { user: null, session: null }, error: error as { message: string } }
+      return { data: { user: null, session: null }, error: error as { message: string; code?: string } }
     }
   },
 
