@@ -4,6 +4,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import bcrypt from 'bcryptjs'
 import { createApiHandler, type ApiRequest, type ApiResponse } from '../api/_lib/app.ts'
+import loginFunction from '../api/auth/login.ts'
 import { authenticateBearer, parseBearerToken, type AuthUser } from '../api/_lib/auth.ts'
 import { writeAuditLog } from '../api/_lib/audit.ts'
 import { ApiError } from '../api/_lib/errors.ts'
@@ -81,6 +82,22 @@ function syntheticAuthRow(role = 'STUDENT', id = '701') {
     profile_image: null, languages: null, identification_number: null, country: 'Rwanda',
   }
 }
+
+test('explicit Vercel login function routes POST requests into the JSON API handler', async () => {
+  const response = new MockResponse()
+  await loginFunction(
+    {
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin: 'https://not-allowed.example.invalid' },
+      body: {},
+    } as unknown as ApiRequest,
+    response as unknown as ApiResponse,
+  )
+  assert.equal(response.statusCode, 403)
+  assert.match(String(response.headers['content-type']), /application\/json/)
+  assert.equal(JSON.parse(response.body).code, 'FORBIDDEN_ORIGIN')
+})
 
 async function request(
   url: string,
