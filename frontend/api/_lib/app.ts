@@ -32,6 +32,48 @@ function isAllowedOrigin(origin: string | undefined, allowedOrigins: ReadonlySet
   return !origin || allowedOrigins.has(origin)
 }
 
+function safeOriginParts(value: string): { scheme: string; hostname: string; port: string } | null {
+  try {
+    const parsed = new URL(value)
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) return null
+    return {
+      scheme: parsed.protocol.slice(0, -1),
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? '443' : '80'),
+    }
+  } catch {
+    return null
+  }
+}
+
+function logPreviewOriginMismatch(
+  env: Environment,
+  logger: (entry: Record<string, unknown>) => void,
+  originHeaderPresent: boolean,
+  origin: string | undefined,
+  allowedOrigins: ReadonlySet<string>,
+): void {
+  if ((env.VERCEL_ENV ?? '').trim().toLowerCase() !== 'preview') return
+
+  const normalizedConfiguredOrigins = [...allowedOrigins]
+    .map(safeOriginParts)
+    .filter((value): value is NonNullable<typeof value> => value !== null)
+
+  try {
+    logger({
+      event: 'preview_origin_validation_failed',
+      originHeaderPresent,
+      parsedOrigin: origin ? safeOriginParts(origin) : null,
+      allowedOriginsConfigured: env.CPGH_ALLOWED_ORIGINS !== undefined,
+      normalizedConfiguredOrigins,
+      comparisonMatched: origin !== undefined && allowedOrigins.has(origin),
+      deploymentEnvironment: 'preview',
+    })
+  } catch {
+    // Diagnostics must never change the deny decision or the response.
+  }
+}
+
 function setCorsHeaders(response: ApiResponse, origin: string | undefined, allowedOrigins: ReadonlySet<string>): void {
   response.setHeader('Vary', 'Origin')
   response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -65,6 +107,13 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
       const config = readApiConfig(env)
       setCorsHeaders(response, origin, config.allowedOrigins)
       if (!isAllowedOrigin(origin, config.allowedOrigins)) {
+        logPreviewOriginMismatch(
+          env,
+          logger,
+          originHeader !== undefined,
+          origin,
+          config.allowedOrigins,
+        )
         throw new ApiError(403, 'FORBIDDEN_ORIGIN', 'Origin is not allowed.')
       }
       if (method === 'OPTIONS') {

@@ -65,6 +65,19 @@ const SYNTHETIC_AUTH_ENV = {
   CPGH_MAIL_FROM: 'noreply@example.rw',
 }
 
+const SYNTHETIC_PREVIEW_ORIGIN = 'https://cpgiranezahealth-pdhsa85oj-cpgiranezahealth.vercel.app'
+const SYNTHETIC_PREVIEW_ORIGIN_ENV = {
+  VERCEL_ENV: 'preview',
+  CPGH_AUTH_PROVIDER: 'supabase',
+  SUPABASE_URL: 'https://zqwpqwfbrfrhutnbisui.supabase.co',
+  SUPABASE_ANON_KEY: 'synthetic-preview-anon-key',
+  SUPABASE_DATABASE_URL: 'postgresql://cpgh_test_runtime_login:synthetic-only@db.zqwpqwfbrfrhutnbisui.supabase.co:5432/postgres?sslmode=verify-full',
+  CPGH_SUPABASE_DATABASE_HOST: 'db.zqwpqwfbrfrhutnbisui.supabase.co',
+  CPGH_SUPABASE_DATABASE_NAME: 'postgres',
+  CPGH_SUPABASE_DATABASE_USER: 'cpgh_test_runtime_login',
+  CPGH_ALLOWED_ORIGINS: SYNTHETIC_PREVIEW_ORIGIN,
+}
+
 function syntheticAccount(overrides: Record<string, unknown> = {}) {
   return {
     id: '701', email: 'synthetic.student@example.rw', password_hash: '', first_name: 'Synthetic', last_name: 'Student',
@@ -198,6 +211,68 @@ test('CORS permits configured local and production origins and rejects other ori
   const denied = await request('/api/health', { headers: { origin: 'https://attacker.invalid' } })
   assert.equal(denied.response.statusCode, 403)
   assert.equal(denied.response.headers['access-control-allow-origin'], undefined)
+})
+
+test('Preview origin diagnostics contain only sanitized metadata and do not expose request secrets', async () => {
+  const entries: Array<Record<string, unknown>> = []
+  const origin = 'https://user:origin-secret@untrusted.example:8443/private/path?token=query-secret'
+  const { response, json } = await request('/api/auth/login', {
+    method: 'POST',
+    env: SYNTHETIC_PREVIEW_ORIGIN_ENV,
+    headers: {
+      origin,
+      cookie: 'session=cookie-secret',
+      authorization: 'Bearer authorization-secret',
+    },
+    body: { password: 'body-password-secret' },
+    logger: (entry) => entries.push(entry),
+  })
+
+  assert.equal(response.statusCode, 403)
+  assert.equal((json as any).code, 'FORBIDDEN_ORIGIN')
+  assert.equal(entries.length, 1)
+  assert.deepEqual(entries[0], {
+    event: 'preview_origin_validation_failed',
+    originHeaderPresent: true,
+    parsedOrigin: { scheme: 'https', hostname: 'untrusted.example', port: '8443' },
+    allowedOriginsConfigured: true,
+    normalizedConfiguredOrigins: [{
+      scheme: 'https', hostname: 'cpgiranezahealth-pdhsa85oj-cpgiranezahealth.vercel.app', port: '443',
+    }],
+    comparisonMatched: false,
+    deploymentEnvironment: 'preview',
+  })
+  const output = JSON.stringify({ entries, json })
+  for (const secret of [
+    'origin-secret', 'query-secret', '/private/path', 'cookie-secret',
+    'authorization-secret', 'body-password-secret',
+  ]) assert.equal(output.includes(secret), false)
+})
+
+test('Preview origin diagnostics accept the exact configured Preview origin', async () => {
+  const entries: Array<Record<string, unknown>> = []
+  const { response } = await request('/api/health', {
+    env: SYNTHETIC_PREVIEW_ORIGIN_ENV,
+    headers: { origin: SYNTHETIC_PREVIEW_ORIGIN },
+    getDatabase: () => fakeDatabase([{ ok: 1 }]).database,
+    logger: (entry) => entries.push(entry),
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.headers['access-control-allow-origin'], SYNTHETIC_PREVIEW_ORIGIN)
+  assert.equal(entries.length, 0)
+})
+
+test('Origin rejections do not add diagnostics outside Vercel Preview', async () => {
+  const entries: Array<Record<string, unknown>> = []
+  const { response } = await request('/api/health', {
+    env: { VERCEL_ENV: 'production', CPGH_ALLOWED_ORIGINS: SYNTHETIC_PREVIEW_ORIGIN },
+    headers: { origin: 'https://untrusted.example.invalid' },
+    logger: (entry) => entries.push(entry),
+  })
+
+  assert.equal(response.statusCode, 403)
+  assert.equal(entries.length, 0)
 })
 
 test('server environment parsing validates database URL, origins, session limits, and rate secret without revealing values', () => {
