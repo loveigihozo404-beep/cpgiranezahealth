@@ -11,6 +11,10 @@
     {
       "source": "/uploads/videos/:filename",
       "destination": "/api/media/videos/:filename"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

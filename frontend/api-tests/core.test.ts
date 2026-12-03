@@ -153,14 +153,17 @@ test('path normalization and route dispatch preserve the current API paths', () 
   assert.deepEqual([...BUSINESS_COLLECTIONS].sort(), [...LEGACY_DB_TABLES].sort())
 })
 
-test('Vercel config keeps the Vite output and rewrites only legacy media paths into the API', () => {
+test('Vercel config keeps the Vite output, media routes, and SPA fallback', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   assert.equal(config.framework, 'vite')
   assert.equal(config.outputDirectory, 'dist')
-  assert.deepEqual(config.rewrites.map((rewrite: { source: string; destination: string }) => [rewrite.source, rewrite.destination]), [
+  const rewrites = config.rewrites.map((rewrite: { source: string; destination: string }) => [rewrite.source, rewrite.destination])
+  assert.deepEqual(rewrites, [
     ['/uploads/images/:filename', '/api/media/images/:filename'],
     ['/uploads/videos/:filename', '/api/media/videos/:filename'],
+    ['/(.*)', '/index.html'],
   ])
+  assert.equal(rewrites.at(-1)?.[1], '/index.html')
 })
 
 test('API root identifies the Phase 6 frontend-integrated API', async () => {
