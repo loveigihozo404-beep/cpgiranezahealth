@@ -20,7 +20,7 @@ function isLoopback(hostname: string): boolean {
   return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '[::1]'
 }
 
-function parseAllowedOrigins(raw: string | undefined): Set<string> {
+function parseAllowedOrigins(raw: string | undefined, env?: Environment): Set<string> {
   const values = raw === undefined ? DEFAULT_ORIGINS : raw.split(',').map((part) => part.trim()).filter(Boolean)
   const origins = new Set<string>()
   for (const value of values) {
@@ -42,7 +42,38 @@ function parseAllowedOrigins(raw: string | undefined): Set<string> {
     }
     origins.add(parsed.origin)
   }
+  if (env) addVercelPreviewOrigins(origins, env)
   return origins
+}
+
+function addVercelPreviewOrigins(origins: Set<string>, env: Environment): void {
+  if (env.VERCEL_ENV?.trim().toLowerCase() !== 'preview' || env.VERCEL?.trim() !== '1') return
+
+  for (const variable of ['VERCEL_URL', 'VERCEL_BRANCH_URL'] as const) {
+    const hostname = env[variable]?.trim().toLowerCase()
+    if (!hostname) continue
+
+    let parsed: URL
+    try {
+      parsed = new URL(`https://${hostname}`)
+    } catch {
+      throw new ApiError(500, 'INVALID_SERVER_CONFIGURATION', 'The Vercel Preview origin configuration is invalid.')
+    }
+    if (
+      parsed.protocol !== 'https:'
+      || parsed.hostname !== hostname
+      || parsed.username !== ''
+      || parsed.password !== ''
+      || parsed.port !== ''
+      || parsed.pathname !== '/'
+      || parsed.search !== ''
+      || parsed.hash !== ''
+      || !parsed.hostname.endsWith('.vercel.app')
+    ) {
+      throw new ApiError(500, 'INVALID_SERVER_CONFIGURATION', 'The Vercel Preview origin configuration is invalid.')
+    }
+    origins.add(parsed.origin)
+  }
 }
 
 export function readApiConfig(env: Environment = process.env): ApiConfig {
@@ -53,7 +84,7 @@ export function readApiConfig(env: Environment = process.env): ApiConfig {
   }
   return {
     databaseUrl: env.DATABASE_URL?.trim() || null,
-    allowedOrigins: parseAllowedOrigins(env.CPGH_ALLOWED_ORIGINS),
+    allowedOrigins: parseAllowedOrigins(env.CPGH_ALLOWED_ORIGINS, env),
     sessionDays,
   }
 }

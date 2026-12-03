@@ -66,6 +66,8 @@ const SYNTHETIC_AUTH_ENV = {
 }
 
 const SYNTHETIC_PREVIEW_ORIGIN = 'https://cpgiranezahealth-pdhsa85oj-cpgiranezahealth.vercel.app'
+const SYNTHETIC_PREVIEW_DEPLOYMENT_ORIGIN = 'https://cpgiranezahealth-7kppu4i5i-cpgiranezahealth.vercel.app'
+const SYNTHETIC_PREVIEW_BRANCH_ORIGIN = 'https://cpgiranezahealth-git-feature-postgresql-b90ea2-cpgiranezahealth.vercel.app'
 const SYNTHETIC_PREVIEW_ORIGIN_ENV = {
   VERCEL_ENV: 'preview',
   CPGH_AUTH_PROVIDER: 'supabase',
@@ -76,6 +78,12 @@ const SYNTHETIC_PREVIEW_ORIGIN_ENV = {
   CPGH_SUPABASE_DATABASE_NAME: 'postgres',
   CPGH_SUPABASE_DATABASE_USER: 'cpgh_test_runtime_login',
   CPGH_ALLOWED_ORIGINS: SYNTHETIC_PREVIEW_ORIGIN,
+}
+const SYNTHETIC_PREVIEW_VERCEL_ENV = {
+  ...SYNTHETIC_PREVIEW_ORIGIN_ENV,
+  VERCEL: '1',
+  VERCEL_URL: 'cpgiranezahealth-7kppu4i5i-cpgiranezahealth.vercel.app',
+  VERCEL_BRANCH_URL: 'cpgiranezahealth-git-feature-postgresql-b90ea2-cpgiranezahealth.vercel.app',
 }
 
 function syntheticAccount(overrides: Record<string, unknown> = {}) {
@@ -261,6 +269,43 @@ test('Preview origin diagnostics accept the exact configured Preview origin', as
   assert.equal(response.statusCode, 200)
   assert.equal(response.headers['access-control-allow-origin'], SYNTHETIC_PREVIEW_ORIGIN)
   assert.equal(entries.length, 0)
+})
+
+test('Preview accepts exact Vercel deployment and branch hosts while rejecting other vercel.app origins', async () => {
+  for (const origin of [SYNTHETIC_PREVIEW_DEPLOYMENT_ORIGIN, SYNTHETIC_PREVIEW_BRANCH_ORIGIN]) {
+    const { response } = await request('/api/health', {
+      env: SYNTHETIC_PREVIEW_VERCEL_ENV,
+      headers: { origin },
+      getDatabase: () => fakeDatabase([{ ok: 1 }]).database,
+      logger: () => undefined,
+    })
+    assert.equal(response.statusCode, 200)
+    assert.equal(response.headers['access-control-allow-origin'], origin)
+  }
+
+  const untrusted = await request('/api/health', {
+    env: SYNTHETIC_PREVIEW_VERCEL_ENV,
+    headers: { origin: 'https://different-project.vercel.app' },
+    logger: () => undefined,
+  })
+  assert.equal(untrusted.response.statusCode, 403)
+})
+
+test('Vercel deployment hosts are added only for Preview and invalid system hosts fail closed', () => {
+  const production = readApiConfig({
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    VERCEL_URL: 'cpgiranezahealth-7kppu4i5i-cpgiranezahealth.vercel.app',
+    VERCEL_BRANCH_URL: 'cpgiranezahealth-git-feature-postgresql-b90ea2-cpgiranezahealth.vercel.app',
+    CPGH_ALLOWED_ORIGINS: 'https://cpgiranezahealth.rw',
+  })
+  assert.equal(production.allowedOrigins.has(SYNTHETIC_PREVIEW_DEPLOYMENT_ORIGIN), false)
+  assert.equal(production.allowedOrigins.has(SYNTHETIC_PREVIEW_BRANCH_ORIGIN), false)
+
+  assert.throws(() => readApiConfig({
+    ...SYNTHETIC_PREVIEW_VERCEL_ENV,
+    VERCEL_URL: 'attacker.example.invalid',
+  }), (error: unknown) => error instanceof ApiError && error.code === 'INVALID_SERVER_CONFIGURATION')
 })
 
 test('Origin rejections do not add diagnostics outside Vercel Preview', async () => {
