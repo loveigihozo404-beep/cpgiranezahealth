@@ -155,7 +155,7 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
             requestId,
             errorName: detail.name,
             errorCode: typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : 'UNKNOWN',
-            errorMessage: detail.message.replace(/postgres(?:ql)?:\\/\\/[^\\s]+/gi, '[redacted-connection]').slice(0, 240),
+            errorMessage: detail.message.replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[redacted-connection]').slice(0, 240),
           })
           throw new ApiError(503, 'DATABASE_UNAVAILABLE', 'The API database is not ready.')
         }
