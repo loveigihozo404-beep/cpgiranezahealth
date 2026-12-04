@@ -39,7 +39,7 @@ jobs:
         run: npm run typecheck
       - name: API tests
         run: npm run test:api
-      - name: Schema verification
-        run: npm run verify:schema
+      - name: PostgreSQL structural schema check
+        run: node db/scripts/verify-schema.mjs
       - name: Production build
         run: npm run build
