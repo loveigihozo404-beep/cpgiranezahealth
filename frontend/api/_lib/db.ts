@@ -1,4 +1,5 @@
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless'
+import { Pool } from 'pg'
 import { requireDatabaseUrl, type Environment } from './env.ts'
 
 export type QueryRow = Record<string, unknown>
@@ -27,13 +28,37 @@ export function createDatabaseClient(
   }
 }
 
+export function createSupabaseDatabaseClient(connectionString: string, poolFactory = (url: string) => new Pool({
+  connectionString: url,
+  max: 4,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 10_000,
+  allowExitOnIdle: true,
+})): Database {
+  const pool = poolFactory(connectionString)
+  return {
+    async query<Row extends QueryRow = QueryRow>(text: string, params: readonly unknown[] = []): Promise<Row[]> {
+      if (typeof text !== 'string' || text.trim() === '' || text.length > 100_000) {
+        throw new TypeError('Invalid internal SQL statement.')
+      }
+      if (!Array.isArray(params) || params.length > 500) {
+        throw new TypeError('Invalid SQL parameter list.')
+      }
+      const result = await pool.query(text, [...params])
+      return result.rows as Row[]
+    },
+  }
+}
+
 let cachedUrl: string | undefined
 let cachedDatabase: Database | undefined
 
 export function getDatabase(env: Environment = process.env): Database {
   const url = requireDatabaseUrl(env)
   if (!cachedDatabase || cachedUrl !== url) {
-    cachedDatabase = createDatabaseClient(url)
+    cachedDatabase = env.SUPABASE_DATABASE_URL?.trim()
+      ? createSupabaseDatabaseClient(url)
+      : createDatabaseClient(url)
     cachedUrl = url
   }
   return cachedDatabase
