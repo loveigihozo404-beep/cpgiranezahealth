@@ -148,7 +148,15 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
           const database = await dbFactory(env)
           const rows = await database.query<{ ok: number }>('SELECT 1 AS ok')
           if (Number(rows[0]?.ok) !== 1) throw new Error('Health probe returned no result.')
-        } catch {
+        } catch (error) {
+          const detail = error instanceof Error ? error : new Error('Unknown database error')
+          logger({
+            event: 'api_database_probe_failed',
+            requestId,
+            errorName: detail.name,
+            errorCode: typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : 'UNKNOWN',
+            errorMessage: detail.message.replace(/postgres(?:ql)?:\\/\\/[^\\s]+/gi, '[redacted-connection]').slice(0, 240),
+          })
           throw new ApiError(503, 'DATABASE_UNAVAILABLE', 'The API database is not ready.')
         }
         sendJson(response, 200, { ok: true, service: 'CP Giraneza Health API', database: 'connected', requestId }, method === 'HEAD')
