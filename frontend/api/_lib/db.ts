@@ -29,12 +29,33 @@ export function createDatabaseClient(
 }
 
 function createSupabasePool(connectionString: string): Pool {
-  // Temporary compatibility mode is deliberately restricted to Vercel Preview.
-  // TLS encryption remains enabled, but the server certificate is not verified.
-  // Replace this with the official Supabase CA and rejectUnauthorized: true.
+  const caCertificate = process.env.CPGH_SUPABASE_CA_CERT?.trim()
   const allowUnverifiedPreviewTls =
     process.env.VERCEL_ENV === 'preview' &&
     process.env.CPGH_SUPABASE_TLS_ALLOW_UNVERIFIED === 'true'
+
+  if (caCertificate) {
+    // Use the official Supabase root CA and verify both the certificate chain
+    // and server hostname. Remove URL SSL options because pg-connection-string
+    // otherwise may override this explicit TLS configuration.
+    const parsedUrl = new URL(connectionString)
+    for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat']) {
+      parsedUrl.searchParams.delete(key)
+    }
+
+    return new Pool({
+      connectionString: parsedUrl.toString(),
+      ssl: { ca: caCertificate, rejectUnauthorized: true },
+      max: 4,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+      allowExitOnIdle: true,
+    })
+  }
+
+  if (process.env.VERCEL_ENV === 'production') {
+    throw new Error('The Supabase root CA certificate is required for Production database connections.')
+  }
 
   if (!allowUnverifiedPreviewTls) {
     return new Pool({
@@ -46,8 +67,8 @@ function createSupabasePool(connectionString: string): Pool {
     })
   }
 
-  // pg-connection-string SSL query options override the explicit ssl object.
-  // Remove them so the Pool's explicit TLS configuration is authoritative.
+  // Temporary compatibility mode is deliberately restricted to Vercel Preview.
+  // TLS encryption remains enabled, but the server certificate is not verified.
   const parsedUrl = new URL(connectionString)
   for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat']) {
     parsedUrl.searchParams.delete(key)
