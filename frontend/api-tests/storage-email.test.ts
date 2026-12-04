@@ -205,7 +205,7 @@ test('public image serving falls back to legacy R2 objects without breaking exis
     const response=new TestResponse()
     await handleStorageRoute('legacy-image-media',mockRequest('GET',`/api/media/images/${filename}`),response as never,storageDatabase(file).database,{...SUPABASE_STORAGE_ENV,...R2_ENV})
     assert.equal(response.statusCode,307)
-    assert.match(String(response.headers.location),/r2\\.cloudflarestorage\\.com/)
+    assert.ok(String(response.headers.location).includes('.r2.cloudflarestorage.com'))
     assert.deepEqual(requests,['zqwpqwfbrfrhutnbisui.supabase.co','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com'])
   }finally{globalThis.fetch=originalFetch}
 })
