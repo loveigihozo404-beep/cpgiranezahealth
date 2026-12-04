@@ -127,7 +127,7 @@ export function requireDatabaseUrl(env: Environment = process.env): string {
     let databaseName = ''
     let databaseUser = ''
     try {
-      databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''))
+      databaseName = decodeURIComponent(parsed.pathname.replace(/^[/]+/, ''))
       databaseUser = decodeURIComponent(parsed.username)
     } catch {
       throw new ApiError(503, 'DATABASE_CONFIGURATION_INVALID', 'The Supabase Preview database configuration is invalid.')
@@ -150,7 +150,7 @@ export function requireDatabaseUrl(env: Environment = process.env): string {
     let databaseName = ''
     let databaseUser = ''
     try {
-      databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''))
+      databaseName = decodeURIComponent(parsed.pathname.replace(/^[/]+/, ''))
       databaseUser = decodeURIComponent(parsed.username)
     } catch {
       throw new ApiError(503, 'DATABASE_CONFIGURATION_INVALID', 'The Preview database configuration is invalid.')
