@@ -1460,7 +1460,7 @@ function AdminGallery({ toast }: { toast: (m: string, t?: ToastType) => void }) 
   return (
     <div>
       <div className="admin-page-header">
-        <div><h1>Gallery</h1><p>Manage photo gallery</p></div>
+        <div><h1>Gallery</h1><p>Manage photos displayed on the public website Gallery page</p></div>
         <button className="admin-btn admin-btn-primary" onClick={() => setModal({})}><Plus size={14} /> Add Photo</button>
       </div>
       <div className="admin-card">

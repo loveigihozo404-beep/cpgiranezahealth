@@ -54,7 +54,7 @@ export function admissionStatusLabel(status: string): string {
 function MediaEditor({ value, patch }: { value: Record<string, unknown>; patch: (p: Record<string, unknown>) => void }) {
   return (
     <>
-      <p className="admin-media-help">Upload photos for shared website images and a video for the public gallery. Uploaded files are saved locally and published when you save this page.</p>
+      <p className="admin-media-help">Upload photos for shared website images and a video for the public gallery. Images are stored in shared media storage and published when you save this page.</p>
       <div className="admin-media-grid">
         {MEDIA_ITEMS.map(item => {
           const imageUrl = String(value[item.key] ?? '')
