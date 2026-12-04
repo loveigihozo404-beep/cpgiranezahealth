@@ -502,7 +502,28 @@ async function handlePublicMedia(request: StorageRequest,response: ServerRespons
     const config = readSupabaseStorageConfig(env)
     const publicUrl = new URL(supabaseObjectPath('site-images',filename,true),config.url)
     const head = await fetch(publicUrl,{method:'HEAD'})
-    if (head.status===404) throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
+    if (head.status===404) {
+      // Keep previously uploaded R2 images readable while new uploads move to Supabase.
+      try {
+        const legacyConfig = readR2Config(env)
+        const legacyHead = await r2Fetch(presignHead(legacyConfig,privateObjectKey(file.disk_name)),'HEAD')
+        if (legacyHead.ok) {
+          response.setHeader('X-Content-Type-Options','nosniff')
+          response.setHeader('Accept-Ranges','bytes')
+          response.setHeader('Cache-Control','public, max-age=60, stale-while-revalidate=30')
+          response.setHeader('Content-Type',file.mime)
+          const legacyLength=legacyHead.headers.get('content-length')
+          if (legacyLength) response.setHeader('Content-Length',legacyLength)
+          if ((request.method??'GET').toUpperCase()==='HEAD') { response.statusCode=200; response.end(); return }
+          const legacyUrl=presignGet(legacyConfig,privateObjectKey(file.disk_name),file.mime,safeDispositionName(file.original_name,'inline'),300)
+          response.statusCode=307; response.setHeader('Location',legacyUrl.url); response.end()
+          return
+        }
+      } catch {
+        // Missing legacy R2 configuration is expected after the Supabase-only migration.
+      }
+      throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
+    }
     if (!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','Media storage is temporarily unavailable.')
     response.setHeader('X-Content-Type-Options','nosniff')
     response.setHeader('Accept-Ranges','bytes')
