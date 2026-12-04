@@ -125,7 +125,7 @@ test('private upload initialization requires an authorized admin, type, and size
   assert.match(initialized.data.path,/^[a-f0-9]{48}\.pdf$/)
   assert.equal(typeof initialized.uploadToken,'string')
   assert.equal(initialized.uploadToken.includes(String(verifyUploadToken(readR2Config(R2_ENV),initialized.uploadToken).diskName)),false)
-    assert.ok(initialized.uploadUrl.startsWith('https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/upload/sign/site-images/'))
+  assert.match(initialized.uploadUrl,/r2\\.cloudflarestorage\\.com/)
   assert.equal(JSON.stringify(initialized).includes('synthetic-r2-secret'),false)
 
   const anonymous=storageDatabase()
@@ -162,7 +162,7 @@ test('Supabase site image uploads are admin-only, signed server-side, verified, 
     await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'create-upload',name:'logo.png',type:'image/png',size:png.length}),initializedResponse as never,database.database,SUPABASE_STORAGE_ENV)
     const initialized=JSON.parse(initializedResponse.body)
     assert.equal(initializedResponse.statusCode,200)
-    assert.match(initialized.uploadUrl,/zqwpqwfbrfrhutnbisui\\.supabase\\.co\\/storage\\/v1\\/object\\/upload\\/sign\\/site-images\\//)
+    assert.ok(initialized.uploadUrl.startsWith('https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/upload/sign/site-images/'))
     assert.equal(new URL(initialized.uploadUrl).searchParams.get('token'),'synthetic-supabase-signed-token')
     assert.equal(JSON.stringify(initialized).includes(SUPABASE_STORAGE_ENV.SUPABASE_SERVICE_ROLE_KEY),false)
     assert.equal(calls,1)
