@@ -22,7 +22,11 @@ export async function uploadDirectFile<TFile extends Blob & { name: string }, TR
   } catch {
     throw new Error('The file upload could not be authorized. Please try again.')
   }
-  if (target.protocol !== 'https:' || !/^[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/i.test(target.hostname)) {
+  const isR2Target = /^[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/i.test(target.hostname)
+  const isSupabaseImageTarget = target.hostname === 'zqwpqwfbrfrhutnbisui.supabase.co'
+    && target.pathname.startsWith('/storage/v1/object/upload/sign/site-images/')
+    && target.searchParams.has('token')
+  if (target.protocol !== 'https:' || (!isR2Target && !isSupabaseImageTarget)) {
     throw new Error('The file upload could not be authorized. Please try again.')
   }
 

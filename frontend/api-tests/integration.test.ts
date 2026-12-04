@@ -121,6 +121,32 @@ test('direct upload never calls completion when the storage PUT fails', async ()
   assert.equal(completed, false)
 })
 
+test('direct upload accepts only a signed Supabase site-images URL', async () => {
+  const file = Object.assign(new Blob(['synthetic-image'], { type: 'image/png' }), { name: 'sample.png' })
+  const calls: string[] = []
+  const result = await uploadDirectFile(
+    file,
+    async () => ({
+      uploadUrl: 'https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/upload/sign/site-images/0123456789abcdef.jpg?token=synthetic',
+      uploadToken: 'synthetic-api-token',
+      headers: { 'content-type': 'image/png' },
+    }),
+    async token => token,
+    async input => { calls.push(String(input)); return new Response(null, { status: 200 }) },
+  )
+  assert.equal(result, 'synthetic-api-token')
+  assert.equal(calls.length, 1)
+  await assert.rejects(uploadDirectFile(
+    file,
+    async () => ({
+      uploadUrl: 'https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/upload/sign/other-bucket/file.png?token=synthetic',
+      uploadToken: 'synthetic-api-token',
+    }),
+    async () => 'unexpected',
+    async () => { throw new Error('Untrusted URL must not receive bytes') },
+  ), /could not be authorized/)
+})
+
 test('direct upload refuses a URL outside Cloudflare R2 before sending file bytes', async () => {
   const file = Object.assign(new Blob(['synthetic']), { name: 'sample.pdf' })
   let sent = false

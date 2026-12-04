@@ -13,6 +13,11 @@ const R2_ENV={
   CPGH_UPLOAD_SIGNING_KEY:'synthetic-upload-signing-key-'.padEnd(40,'x'),
   CPGH_RATE_LIMIT_KEY:'synthetic-rate-limit-key-'.padEnd(40,'x'),
 }
+const SUPABASE_STORAGE_ENV={
+  CPGH_RATE_LIMIT_KEY:'synthetic-rate-limit-key-'.padEnd(40,'x'),
+  SUPABASE_URL:'https://zqwpqwfbrfrhutnbisui.supabase.co',
+  SUPABASE_SERVICE_ROLE_KEY:'synthetic-supabase-service-role-key-'.padEnd(48,'s'),
+}
 const EMAIL_ENV={
   CPGH_EMAIL_OUTBOX_KEY:Buffer.alloc(32,7).toString('base64'),
   CPGH_BREVO_API_KEY:'synthetic-brevo-api-key-'.padEnd(32,'x'),
@@ -132,38 +137,76 @@ test('private upload initialization requires an authorized admin, type, and size
   await assert.rejects(()=>handleStorageRoute('uploads-videos',mockRequest('POST','/api/uploads/videos',{authorization:`Bearer ${token}`},{action:'create-upload',name:'film.mp4',type:'video/mp4',size:100*1024*1024+1}),oversized as never,storageDatabase().database,R2_ENV),ApiError)
 })
 
-test('signed upload completes only after object size and content signature validation',async(t)=>{
+test('Supabase site image uploads are admin-only, signed server-side, verified, and publicly served',async()=>{
   const auth=`Bearer ${'6'.repeat(64)}`
   const database=storageDatabase()
-  const response=new TestResponse()
-  await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'create-upload',name:'logo.png',type:'image/png',size:8}),response as never,database.database,R2_ENV)
-  const initialized=JSON.parse(response.body)
-  const config=readR2Config(R2_ENV)
-  const claims=verifyUploadToken(config,initialized.uploadToken)
-  const pending=`cpgh/pending/${String(claims.diskName)}`
-  const objectStore=new Map<string,Uint8Array>()
-  const png=Uint8Array.from([137,80,78,71,13,10,26,10])
   const originalFetch=globalThis.fetch
-  globalThis.fetch=async(input:RequestInfo|URL,init?:RequestInit)=>{
-    const url=new URL(String(input));const method=init?.method??'GET';const key=decodeURIComponent(url.pathname.split('/').slice(2).join('/'))
-    if(method==='PUT'&&init?.headers&&new Headers(init.headers).has('x-amz-copy-source')){objectStore.set(key,png);return new Response('',{status:200})}
-    if(method==='PUT'){objectStore.set(key,png);return new Response('',{status:200})}
-    if(method==='HEAD'){const bytes=objectStore.get(key);return bytes?new Response(null,{status:200,headers:{'content-length':String(bytes.length),'content-type':'image/png'}}):new Response(null,{status:404})}
-    if(method==='GET'){const bytes=objectStore.get(key);return bytes?new Response(Buffer.from(bytes),{status:206,headers:{'content-range':`bytes 0-${bytes.length-1}/${bytes.length}`}}):new Response(null,{status:404})}
-    if(method==='DELETE'){objectStore.delete(key);return new Response(null,{status:204})}
-    return new Response(null,{status:400})
+  const png=Uint8Array.from([137,80,78,71,13,10,26,10])
+  let signedPath=''
+  let calls=0
+  globalThis.fetch=async(input,init)=>{
+    calls+=1
+    const url=new URL(String(input))
+    const method=init?.method??'GET'
+    if(method==='POST'&&url.pathname.startsWith('/storage/v1/object/upload/sign/site-images/')){
+      assert.equal(new Headers(init?.headers).get('apikey'),SUPABASE_STORAGE_ENV.SUPABASE_SERVICE_ROLE_KEY)
+      signedPath=url.pathname.split('/').pop()??''
+      return new Response(JSON.stringify({url:`/object/upload/sign/site-images/${signedPath}`,token:'synthetic-supabase-signed-token'}),{status:200,headers:{'content-type':'application/json'}})
+    }
+    if(method==='HEAD')return new Response(null,{status:200,headers:{'content-length':String(png.length),'content-type':'image/png'}})
+    if(method==='GET')return new Response(Buffer.from(png),{status:206,headers:{'content-range':`bytes 0-${png.length-1}/${png.length}`,'content-type':'image/png'}})
+    throw new Error(`Unexpected Supabase Storage request: ${method} ${url.pathname}`)
   }
   try{
-    const put=await fetch(initialized.uploadUrl,{method:'PUT',headers:initialized.headers,body:png})
-    assert.equal(put.status,200)
-    const completed=new TestResponse()
-    await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'complete-upload',uploadToken:initialized.uploadToken}),completed as never,database.database,R2_ENV)
-    const result=JSON.parse(completed.body)
-    assert.equal(completed.statusCode,201)
-    assert.equal(result.url,`/uploads/images/${claims.path}`)
-    assert.equal(result.type,'image/png')
-    assert.match(database.calls.map(call=>call.sql).join('\n'),/INSERT INTO private_files/)
-    assert.equal(JSON.stringify(result).includes(String(claims.diskName)),false)
+    const initializedResponse=new TestResponse()
+    await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'create-upload',name:'logo.png',type:'image/png',size:png.length}),initializedResponse as never,database.database,SUPABASE_STORAGE_ENV)
+    const initialized=JSON.parse(initializedResponse.body)
+    assert.equal(initializedResponse.statusCode,200)
+    assert.ok(initialized.uploadUrl.startsWith('https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/upload/sign/site-images/'))
+    assert.equal(new URL(initialized.uploadUrl).searchParams.get('token'),'synthetic-supabase-signed-token')
+    assert.equal(JSON.stringify(initialized).includes(SUPABASE_STORAGE_ENV.SUPABASE_SERVICE_ROLE_KEY),false)
+    assert.equal(calls,1)
+
+    const completedResponse=new TestResponse()
+    await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'complete-upload',uploadToken:initialized.uploadToken}),completedResponse as never,database.database,SUPABASE_STORAGE_ENV)
+    const completed=JSON.parse(completedResponse.body)
+    assert.equal(completedResponse.statusCode,201)
+    assert.equal(completed.url,`/api/media/images/${signedPath}`)
+    assert.match(database.calls.map(call=>call.sql).join('\\n'),/INSERT INTO private_files/)
+    assert.equal(calls,3)
+
+    let deniedFetch=false
+    globalThis.fetch=async()=>{deniedFetch=true;return new Response(null,{status:500})}
+    await assert.rejects(()=>handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'create-upload',name:'logo.png',type:'image/png',size:png.length}),new TestResponse() as never,storageDatabase(undefined,sessionRow('STUDENT','701')).database,SUPABASE_STORAGE_ENV),ApiError)
+    assert.equal(deniedFetch,false)
+
+    const filename='a'.repeat(32)+'.png'
+    const mediaFile={id:'33',bucket:'site-images',path:filename,disk_name:'b'.repeat(32),owner_id:'909',guest_hash:null,original_name:'logo.png',mime:'image/png',size:String(png.length)}
+    globalThis.fetch=async(_input,init)=>init?.method==='HEAD'?new Response(null,{status:200,headers:{'content-length':String(png.length),'content-type':'image/png'}}):new Response(null,{status:404})
+    const publicResponse=new TestResponse()
+    await handleStorageRoute('legacy-image-media',mockRequest('GET',`/api/media/images/${filename}`),publicResponse as never,storageDatabase(mediaFile).database,SUPABASE_STORAGE_ENV)
+    assert.equal(publicResponse.statusCode,307)
+    assert.equal(publicResponse.headers.location,`https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/public/site-images/${filename}`)
+  }finally{globalThis.fetch=originalFetch}
+})
+
+test('public image serving falls back to legacy R2 objects without breaking existing gallery URLs',async()=>{
+  const filename='c'.repeat(32)+'.jpg'
+  const file={id:'44',bucket:'site-images',path:filename,disk_name:'d'.repeat(64),owner_id:'909',guest_hash:null,original_name:'legacy.jpg',mime:'image/jpeg',size:'321'}
+  const originalFetch=globalThis.fetch
+  const requests:string[]=[]
+  globalThis.fetch=async(input,init)=>{
+    const url=new URL(String(input));requests.push(url.hostname)
+    if(url.hostname==='zqwpqwfbrfrhutnbisui.supabase.co')return new Response(null,{status:404})
+    if(url.hostname.endsWith('.r2.cloudflarestorage.com')&&init?.method==='HEAD')return new Response(null,{status:200,headers:{'content-length':'321','content-type':'image/jpeg'}})
+    return new Response(null,{status:404})
+  }
+  try{
+    const response=new TestResponse()
+    await handleStorageRoute('legacy-image-media',mockRequest('GET',`/api/media/images/${filename}`),response as never,storageDatabase(file).database,{...SUPABASE_STORAGE_ENV,...R2_ENV})
+    assert.equal(response.statusCode,307)
+    assert.ok(String(response.headers.location).includes('.r2.cloudflarestorage.com'))
+    assert.deepEqual(requests,['zqwpqwfbrfrhutnbisui.supabase.co','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com'])
   }finally{globalThis.fetch=originalFetch}
 })
 
