@@ -192,7 +192,7 @@ test('Supabase site image uploads are admin-only, signed server-side, verified, 
 
 test('public image serving falls back to legacy R2 objects without breaking existing gallery URLs',async()=>{
   const filename='c'.repeat(32)+'.jpg'
-  const file={id:'44',bucket:'site-images',path:filename,disk_name:'d'.repeat(32),owner_id:'909',guest_hash:null,original_name:'legacy.jpg',mime:'image/jpeg',size:'321'}
+  const file={id:'44',bucket:'site-images',path:filename,disk_name:'d'.repeat(64),owner_id:'909',guest_hash:null,original_name:'legacy.jpg',mime:'image/jpeg',size:'321'}
   const originalFetch=globalThis.fetch
   const requests:string[]=[]
   globalThis.fetch=async(input,init)=>{
