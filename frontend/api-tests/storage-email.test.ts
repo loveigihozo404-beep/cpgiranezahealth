@@ -125,7 +125,7 @@ test('private upload initialization requires an authorized admin, type, and size
   assert.match(initialized.data.path,/^[a-f0-9]{48}\.pdf$/)
   assert.equal(typeof initialized.uploadToken,'string')
   assert.equal(initialized.uploadToken.includes(String(verifyUploadToken(readR2Config(R2_ENV),initialized.uploadToken).diskName)),false)
-  assert.match(initialized.uploadUrl,/r2\.cloudflarestorage\.com/)
+    assert.ok(initialized.uploadUrl.startsWith('https://zqwpqwfbrfrhutnbisui.supabase.co/storage/v1/object/upload/sign/site-images/'))
   assert.equal(JSON.stringify(initialized).includes('synthetic-r2-secret'),false)
 
   const anonymous=storageDatabase()
