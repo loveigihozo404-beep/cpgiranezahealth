@@ -311,7 +311,7 @@ async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request
   const existing = await findFile(database,bucket,logicalPath)
   if (existing && existing.disk_name === diskName && existing.mime === mime && String(existing.size) === String(expectedSize)) {
     if (endpoint === 'private') return {status:200,body:{data:{path:existing.path,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}}
-    return {status:200,body:{url:`/uploads/${endpoint === 'image' ? 'images' : 'videos'}/${existing.path}`,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}
+    return {status:200,body:{url:`/media/${endpoint === 'image' ? 'images' : 'videos'}/${existing.path}`,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}
   }
   if (endpoint === 'image' && supabaseConfig) {
     const objectPath = supabaseObjectPath('site-images',logicalPath)
@@ -333,7 +333,7 @@ async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request
       const duplicate = await findFile(database,bucket,logicalPath).catch(()=>null)
       if (!duplicate || duplicate.disk_name !== diskName) throw error
     }
-    return {status:201,body:{url:`/uploads/images/${logicalPath}`,name,type:mime,size:expectedSize}}
+    return {status:201,body:{url:`/media/images/${logicalPath}`,name,type:mime,size:expectedSize}}
   }
   const config = r2Config!
   const pendingKey = privateObjectKey(diskName,true)
@@ -361,7 +361,7 @@ async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request
     }
   }
   if (endpoint === 'private') return {status:201,body:{data:{path:logicalPath,name,type:mime,size:expectedSize}}}
-  return {status:201,body:{url:`/uploads/${endpoint === 'image' ? 'images' : 'videos'}/${logicalPath}`,name,type:mime,size:expectedSize}}
+  return {status:201,body:{url:`/media/${endpoint === 'image' ? 'images' : 'videos'}/${logicalPath}`,name,type:mime,size:expectedSize}}
 }
 
 async function handlePrivateFiles(request: StorageRequest, response: ServerResponse, database: Database, env: StorageEnv): Promise<void> {
