@@ -1,0 +1,6 @@
+import './core.test.ts'
+import './storage-email.test.ts'
+import './integration.test.ts'
+import './pg-bridge.test.ts'
+import './pg-auth-integration.test.ts'
+import './preview-admin-guard.test.ts'

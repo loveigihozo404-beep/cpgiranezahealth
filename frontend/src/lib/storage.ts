@@ -1,4 +1,5 @@
 import { apiFetch, privateFileUrl } from './apiClient'
+import { uploadDirectFile } from './directUpload'
 
 export type StorageBucket = 'course-files' | 'certificates' | 'gallery' | 'career-files' | 'profile-images' | 'homecare-files' | 'admission-files'
 export type UploadedFile = { path: string; name: string; type: string; size: number }
@@ -15,9 +16,11 @@ export async function uploadStoredFile(bucket: StorageBucket, pathPrefix: string
 
   const baseName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').toLowerCase()
   if (!SAFE_NAME.test(baseName)) throw new Error('The file name is not safe.')
-  const form = new FormData()
-  form.append('bucket', bucket); form.append('file', file)
-  const result = await apiFetch('/files', { method: 'POST', body: form })
+  const result = await uploadDirectFile(
+    file,
+    async () => apiFetch('/files', { method: 'POST', body: JSON.stringify({ action: 'create-upload', bucket, name: file.name, type: file.type, size: file.size }) }),
+    async uploadToken => apiFetch('/files', { method: 'POST', body: JSON.stringify({ action: 'complete-upload', bucket, uploadToken }) }, 120_000),
+  )
   return result.data as UploadedFile
 }
 

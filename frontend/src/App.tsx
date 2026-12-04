@@ -988,8 +988,9 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
       if (!isRegister && !isForgot) {
         const { data, error: loginError } = await apiClient.auth.signInWithPassword({ email: normalizedEmail, password })
         if (loginError || !data.user) {
-          const isInvalidCredentials = /invalid|incorrect|credentials|password|user not found/i.test(String(loginError?.message ?? ''))
-          setError(loginError && !isInvalidCredentials ? loginError.message : 'Invalid email or password.')
+          setError(loginError?.code === 'INVALID_CREDENTIALS'
+            ? 'Invalid email or password.'
+            : loginError?.message || 'Unable to sign in. Please try again.')
           return
         }
         const profile = await getProfileByUserId(data.user.id)
