@@ -197,7 +197,23 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
     } catch (error) {
       const safe = safeErrorResponse(error, requestId)
       if (safe.status >= 500) {
-        logger({ event: 'api_request_failed', requestId, method, route: safeRouteName(path), code: safe.body.code })
+        const detail = error instanceof Error ? error : new Error('Unknown API error')
+        const databaseCode = typeof (error as { code?: unknown })?.code === 'string'
+          ? (error as { code: string }).code
+          : 'UNKNOWN'
+        logger({
+          event: 'api_request_failed',
+          requestId,
+          method,
+          route: safeRouteName(path),
+          code: safe.body.code,
+          errorName: detail.name,
+          databaseCode,
+          errorMessage: detail.message
+            .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[redacted-connection]')
+            .replace(/password\s*[=:]\s*[^\s,;]+/gi, 'password=[redacted]')
+            .slice(0, 300),
+        })
       }
       if (safe.body.retryAfterSeconds !== undefined) response.setHeader('Retry-After', safe.body.retryAfterSeconds)
       sendJson(response, safe.status, safe.body, method === 'HEAD')
