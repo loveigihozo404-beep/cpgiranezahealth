@@ -519,8 +519,9 @@ async function handlePublicMedia(request: StorageRequest,response: ServerRespons
           response.statusCode=307; response.setHeader('Location',legacyUrl.url); response.end()
           return
         }
-      } catch {
+      } catch (error) {
         // Missing legacy R2 configuration is expected after the Supabase-only migration.
+        if (!(error instanceof ApiError) || error.code !== 'STORAGE_NOT_CONFIGURED') throw error
       }
       throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
     }
