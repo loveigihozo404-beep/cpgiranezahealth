@@ -28,13 +28,45 @@ export function createDatabaseClient(
   }
 }
 
-export function createSupabaseDatabaseClient(connectionString: string, poolFactory = (url: string) => new Pool({
-  connectionString: url,
-  max: 4,
-  idleTimeoutMillis: 10_000,
-  connectionTimeoutMillis: 10_000,
-  allowExitOnIdle: true,
-})): Database {
+function createSupabasePool(connectionString: string): Pool {
+  // Temporary compatibility mode is deliberately restricted to Vercel Preview.
+  // TLS encryption remains enabled, but the server certificate is not verified.
+  // Replace this with the official Supabase CA and rejectUnauthorized: true.
+  const allowUnverifiedPreviewTls =
+    process.env.VERCEL_ENV === 'preview' &&
+    process.env.CPGH_SUPABASE_TLS_ALLOW_UNVERIFIED === 'true'
+
+  if (!allowUnverifiedPreviewTls) {
+    return new Pool({
+      connectionString,
+      max: 4,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+      allowExitOnIdle: true,
+    })
+  }
+
+  // pg-connection-string SSL query options override the explicit ssl object.
+  // Remove them so the Pool's explicit TLS configuration is authoritative.
+  const parsedUrl = new URL(connectionString)
+  for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat']) {
+    parsedUrl.searchParams.delete(key)
+  }
+
+  return new Pool({
+    connectionString: parsedUrl.toString(),
+    ssl: { rejectUnauthorized: false },
+    max: 4,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    allowExitOnIdle: true,
+  })
+}
+
+export function createSupabaseDatabaseClient(
+  connectionString: string,
+  poolFactory = (url: string) => createSupabasePool(url),
+): Database {
   const pool = poolFactory(connectionString)
   return {
     async query<Row extends QueryRow = QueryRow>(text: string, params: readonly unknown[] = []): Promise<Row[]> {
