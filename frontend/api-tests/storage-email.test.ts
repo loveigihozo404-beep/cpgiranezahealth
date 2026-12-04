@@ -190,6 +190,26 @@ test('Supabase site image uploads are admin-only, signed server-side, verified, 
   }finally{globalThis.fetch=originalFetch}
 })
 
+test('public image serving falls back to legacy R2 objects without breaking existing gallery URLs',async()=>{
+  const filename='c'.repeat(32)+'.jpg'
+  const file={id:'44',bucket:'site-images',path:filename,disk_name:'d'.repeat(32),owner_id:'909',guest_hash:null,original_name:'legacy.jpg',mime:'image/jpeg',size:'321'}
+  const originalFetch=globalThis.fetch
+  const requests:string[]=[]
+  globalThis.fetch=async(input,init)=>{
+    const url=new URL(String(input));requests.push(url.hostname)
+    if(url.hostname==='zqwpqwfbrfrhutnbisui.supabase.co')return new Response(null,{status:404})
+    if(url.hostname.endsWith('.r2.cloudflarestorage.com')&&init?.method==='HEAD')return new Response(null,{status:200,headers:{'content-length':'321','content-type':'image/jpeg'}})
+    return new Response(null,{status:404})
+  }
+  try{
+    const response=new TestResponse()
+    await handleStorageRoute('legacy-image-media',mockRequest('GET',`/api/media/images/${filename}`),response as never,storageDatabase(file).database,{...SUPABASE_STORAGE_ENV,...R2_ENV})
+    assert.equal(response.statusCode,307)
+    assert.match(String(response.headers.location),/r2\\.cloudflarestorage\\.com/)
+    assert.deepEqual(requests,['zqwpqwfbrfrhutnbisui.supabase.co','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com'])
+  }finally{globalThis.fetch=originalFetch}
+})
+
 test('private file access is limited to the owner or an administrator and deletion removes the object first',async()=>{
   const file={id:'22',bucket:'course-files',path:'a'.repeat(48)+'.pdf',disk_name:'b'.repeat(64),owner_id:'701',guest_hash:null,original_name:'private.pdf',mime:'application/pdf',size:'12'}
   const originalFetch=globalThis.fetch
