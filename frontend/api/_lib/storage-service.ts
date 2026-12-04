@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http'
 import { ApiError } from './errors.ts'
 import type { AuthUser } from './auth.ts'
@@ -124,6 +124,74 @@ function assertUploadClaim(payload: Record<string, unknown>, bucket: string, use
   if (payload.ownerId == null && (typeof payload.guestHash !== 'string' || payload.guestHash !== guest)) throw new ApiError(403, 'FORBIDDEN', 'This upload authorization belongs to another browser session.')
 }
 
+type SupabaseStorageConfig = { url: string; key: string }
+
+function readSupabaseStorageConfig(env: StorageEnv): SupabaseStorageConfig {
+  const rawUrl = String(env.SUPABASE_URL ?? '').trim()
+  const key = String(env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim()
+  let parsed: URL
+  try { parsed = new URL(rawUrl) } catch { throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage is not configured.') }
+  if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co') || !key) {
+    throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage is not configured.')
+  }
+  return { url: parsed.origin, key }
+}
+
+function supabaseStorageHeaders(config: SupabaseStorageConfig, extra?: HeadersInit): Headers {
+  const headers = new Headers(extra)
+  headers.set('apikey', config.key)
+  headers.set('authorization', `Bearer ${config.key}`)
+  return headers
+}
+
+function createSupabaseUploadToken(config: SupabaseStorageConfig, claims: Record<string, unknown>): string {
+  const payload = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url')
+  const signature = createHmac('sha256', config.key).update(payload).digest('base64url')
+  return `${payload}.${signature}`
+}
+
+function verifySupabaseUploadToken(config: SupabaseStorageConfig, token: unknown): Record<string, unknown> {
+  if (typeof token !== 'string' || token.length > 4096) throw new ApiError(400, 'INVALID_UPLOAD_TOKEN', 'The upload authorization is invalid or expired.')
+  const parts = token.split('.')
+  if (parts.length !== 2) throw new ApiError(400, 'INVALID_UPLOAD_TOKEN', 'The upload authorization is invalid or expired.')
+  const expected = createHmac('sha256', config.key).update(parts[0]).digest()
+  let supplied: Buffer
+  try { supplied = Buffer.from(parts[1], 'base64url') } catch { throw new ApiError(400, 'INVALID_UPLOAD_TOKEN', 'The upload authorization is invalid or expired.') }
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) throw new ApiError(400, 'INVALID_UPLOAD_TOKEN', 'The upload authorization is invalid or expired.')
+  let claims: Record<string, unknown>
+  try {
+    const parsed = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid claims')
+    claims = parsed as Record<string, unknown>
+  } catch { throw new ApiError(400, 'INVALID_UPLOAD_TOKEN', 'The upload authorization is invalid or expired.') }
+  if (typeof claims.exp !== 'number' || claims.exp < Date.now()) throw new ApiError(400, 'INVALID_UPLOAD_TOKEN', 'The upload authorization is invalid or expired.')
+  return claims
+}
+
+function supabaseObjectPath(bucket: string, path: string, isPublic = false): string {
+  return `/storage/v1/object/${isPublic ? 'public/' : ''}${bucket}/${encodeURIComponent(path)}`
+}
+
+async function initializeSupabaseImageUpload(config: SupabaseStorageConfig, path: string): Promise<string> {
+  const endpoint = new URL(`/storage/v1/object/upload/sign/site-images/${encodeURIComponent(path)}`, config.url)
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: supabaseStorageHeaders(config, { 'content-type': 'application/json' }),
+    body: JSON.stringify({ upsert: false }),
+  })
+  if (!response.ok) throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage could not prepare the upload.')
+  let result: Record<string, unknown>
+  try { result = await response.json() as Record<string, unknown> } catch { throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage returned an invalid upload authorization.') }
+  const signedPath = typeof result.url === 'string' ? result.url : ''
+  const signedToken = typeof result.token === 'string' ? result.token : ''
+  if (!signedPath.startsWith('/object/upload/sign/site-images/') || !signedToken) {
+    throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage returned an invalid upload authorization.')
+  }
+  const uploadUrl = new URL(`/storage/v1${signedPath}`, config.url)
+  uploadUrl.searchParams.set('token', signedToken)
+  return uploadUrl.toString()
+}
+
 async function r2Head(config: ReturnType<typeof readR2Config>, key: string): Promise<{ size: number; mime: string }> {
   const result = await r2Fetch(presignHead(config, key), 'HEAD')
   if (result.status === 404) throw new ApiError(404, 'FILE_UNAVAILABLE', 'The uploaded file is unavailable.')
@@ -207,11 +275,17 @@ async function handleInitUpload(endpoint: 'private'|'image'|'video', request: St
   const originalName = safeObjectName(body.name ?? body.filename, endpoint === 'image' ? 'image' : endpoint === 'video' ? 'video' : 'file')
   const { type,size } = validateType(bucket,endpoint,originalName,body.type ?? body.mime,body.size)
   await consumeRateLimit(database,env,'file-upload',user?.id ?? guest ?? request.ip ?? 'anonymous',30,3600)
-  const config = readR2Config(env)
   const diskName = newObjectId(32)
   const publicMedia = endpoint !== 'private'
   const path = `${newObjectId(publicMedia ? 16 : 24)}.${type.extension}`
   const expiresAt = Date.now() + 15 * 60 * 1000
+  if (endpoint === 'image') {
+    const config = readSupabaseStorageConfig(env)
+    const token = createSupabaseUploadToken(config,{bucket,path,diskName,originalName,mime:type.mime,size,ownerId:user?.id ?? null,guestHash:user ? null : guest,publicMedia:true,exp:expiresAt})
+    const uploadUrl = await initializeSupabaseImageUpload(config,path)
+    return { status:200, body:{ uploadToken:token,uploadUrl,headers:{'content-type':type.mime},expiresAt,name:originalName,type:type.mime,size } }
+  }
+  const config = readR2Config(env)
   const token = createUploadToken(config,{bucket,path,diskName,originalName,mime:type.mime,size,ownerId:user?.id ?? null,guestHash:user ? null : guest,publicMedia,exp:expiresAt})
   const uploadUrl = presignPut(config,privateObjectKey(diskName,true),type.mime,600,size)
   if (publicMedia) return { status:200, body:{ uploadToken:token,uploadUrl:uploadUrl.url,headers:uploadUrl.headers,expiresAt:uploadUrl.expiresAt,name:originalName,type:type.mime,size } }
@@ -220,10 +294,11 @@ async function handleInitUpload(endpoint: 'private'|'image'|'video', request: St
 
 async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request: StorageRequest, database: Database, env: StorageEnv): Promise<{ status:number; body:Record<string,unknown> }> {
   const body = jsonBody(request)
-  const config = readR2Config(env)
   const token = body.uploadToken ?? body.upload_token
-  const claims = verifyUploadToken(config,token)
   const bucket = endpoint === 'private' ? String(body.bucket ?? '') : endpoint === 'image' ? 'site-images' : 'site-videos'
+  const supabaseConfig = endpoint === 'image' ? readSupabaseStorageConfig(env) : null
+  const r2Config = endpoint === 'image' ? null : readR2Config(env)
+  const claims = supabaseConfig ? verifySupabaseUploadToken(supabaseConfig,token) : verifyUploadToken(r2Config!,token)
   const user = await optionalUser(request,database)
   const guest = guestHash(request)
   assertUploadPermission(bucket,endpoint,user,guest)
@@ -238,6 +313,29 @@ async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request
     if (endpoint === 'private') return {status:200,body:{data:{path:existing.path,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}}
     return {status:200,body:{url:`/uploads/${endpoint === 'image' ? 'images' : 'videos'}/${existing.path}`,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}
   }
+  if (endpoint === 'image' && supabaseConfig) {
+    const objectPath = supabaseObjectPath('site-images',logicalPath)
+    const head = await fetch(new URL(objectPath,supabaseConfig.url), { method:'HEAD', headers:supabaseStorageHeaders(supabaseConfig) })
+    if (head.status === 404) throw new ApiError(404,'FILE_UNAVAILABLE','The uploaded image is unavailable.')
+    if (!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','Image storage is temporarily unavailable.')
+    const actualSize = Number(head.headers.get('content-length'))
+    const actualMime = head.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
+    if (actualSize !== expectedSize || actualMime !== mime) throw new ApiError(422,'INVALID_FILE_SIZE','The uploaded image metadata did not match its authorization.')
+    const bytesResponse = await fetch(new URL(objectPath,supabaseConfig.url), { headers:supabaseStorageHeaders(supabaseConfig, { range:'bytes=0-63' }) })
+    if (!bytesResponse.ok && bytesResponse.status !== 206) throw new ApiError(422,'INVALID_FILE_CONTENT','The uploaded image content could not be verified.')
+    const bytes = new Uint8Array(await bytesResponse.arrayBuffer())
+    if (!sniffMatches(bytes,mime)) throw new ApiError(422,'INVALID_FILE_CONTENT','The uploaded image content does not match its declared type.')
+    try {
+      await database.query('INSERT INTO private_files(bucket,path,disk_name,owner_id,guest_hash,original_name,mime,size) VALUES($1,$2,$3,$4::numeric,$5,$6,$7,$8::numeric)',[
+        bucket,logicalPath,diskName,claims.ownerId ?? null,claims.guestHash ?? null,name,mime,expectedSize,
+      ])
+    } catch (error) {
+      const duplicate = await findFile(database,bucket,logicalPath).catch(()=>null)
+      if (!duplicate || duplicate.disk_name !== diskName) throw error
+    }
+    return {status:201,body:{url:`/uploads/images/${logicalPath}`,name,type:mime,size:expectedSize}}
+  }
+  const config = r2Config!
   const pendingKey = privateObjectKey(diskName,true)
   const actual = await r2Head(config,pendingKey)
   if (actual.size !== expectedSize) throw new ApiError(422,'INVALID_FILE_SIZE','The uploaded file size did not match its authorization.')
@@ -400,6 +498,22 @@ async function handlePublicMedia(request: StorageRequest,response: ServerRespons
   const bucket = kind==='image'?'site-images':'site-videos'
   const file=await findFile(database,bucket,filename)
   if (!file) throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
+  if (kind === 'image') {
+    const config = readSupabaseStorageConfig(env)
+    const publicUrl = new URL(supabaseObjectPath('site-images',filename,true),config.url)
+    const head = await fetch(publicUrl,{method:'HEAD'})
+    if (head.status===404) throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
+    if (!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','Media storage is temporarily unavailable.')
+    response.setHeader('X-Content-Type-Options','nosniff')
+    response.setHeader('Accept-Ranges','bytes')
+    response.setHeader('Cache-Control','public, max-age=60, stale-while-revalidate=30')
+    response.setHeader('Content-Type',file.mime)
+    const contentLength=head.headers.get('content-length')
+    if (contentLength) response.setHeader('Content-Length',contentLength)
+    if ((request.method??'GET').toUpperCase()==='HEAD') { response.statusCode=200; response.end(); return }
+    response.statusCode=307; response.setHeader('Location',publicUrl.toString()); response.end()
+    return
+  }
   const config=readR2Config(env)
   const head=await r2Fetch(presignHead(config,privateObjectKey(file.disk_name)),'HEAD')
   if (head.status===404) throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
