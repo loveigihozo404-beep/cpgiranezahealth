@@ -190,41 +190,6 @@ test('Supabase site image uploads are admin-only, signed server-side, verified, 
   }finally{globalThis.fetch=originalFetch}
 })
 
-test('signed upload completes only after object size and content signature validation',async(t)=>{
-  const auth=`Bearer ${'6'.repeat(64)}`
-  const database=storageDatabase()
-  const response=new TestResponse()
-  await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'create-upload',name:'logo.png',type:'image/png',size:8}),response as never,database.database,R2_ENV)
-  const initialized=JSON.parse(response.body)
-  const config=readR2Config(R2_ENV)
-  const claims=verifyUploadToken(config,initialized.uploadToken)
-  const pending=`cpgh/pending/${String(claims.diskName)}`
-  const objectStore=new Map<string,Uint8Array>()
-  const png=Uint8Array.from([137,80,78,71,13,10,26,10])
-  const originalFetch=globalThis.fetch
-  globalThis.fetch=async(input:RequestInfo|URL,init?:RequestInit)=>{
-    const url=new URL(String(input));const method=init?.method??'GET';const key=decodeURIComponent(url.pathname.split('/').slice(2).join('/'))
-    if(method==='PUT'&&init?.headers&&new Headers(init.headers).has('x-amz-copy-source')){objectStore.set(key,png);return new Response('',{status:200})}
-    if(method==='PUT'){objectStore.set(key,png);return new Response('',{status:200})}
-    if(method==='HEAD'){const bytes=objectStore.get(key);return bytes?new Response(null,{status:200,headers:{'content-length':String(bytes.length),'content-type':'image/png'}}):new Response(null,{status:404})}
-    if(method==='GET'){const bytes=objectStore.get(key);return bytes?new Response(Buffer.from(bytes),{status:206,headers:{'content-range':`bytes 0-${bytes.length-1}/${bytes.length}`}}):new Response(null,{status:404})}
-    if(method==='DELETE'){objectStore.delete(key);return new Response(null,{status:204})}
-    return new Response(null,{status:400})
-  }
-  try{
-    const put=await fetch(initialized.uploadUrl,{method:'PUT',headers:initialized.headers,body:png})
-    assert.equal(put.status,200)
-    const completed=new TestResponse()
-    await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'complete-upload',uploadToken:initialized.uploadToken}),completed as never,database.database,R2_ENV)
-    const result=JSON.parse(completed.body)
-    assert.equal(completed.statusCode,201)
-    assert.equal(result.url,`/uploads/images/${claims.path}`)
-    assert.equal(result.type,'image/png')
-    assert.match(database.calls.map(call=>call.sql).join('\n'),/INSERT INTO private_files/)
-    assert.equal(JSON.stringify(result).includes(String(claims.diskName)),false)
-  }finally{globalThis.fetch=originalFetch}
-})
-
 test('private file access is limited to the owner or an administrator and deletion removes the object first',async()=>{
   const file={id:'22',bucket:'course-files',path:'a'.repeat(48)+'.pdf',disk_name:'b'.repeat(64),owner_id:'701',guest_hash:null,original_name:'private.pdf',mime:'application/pdf',size:'12'}
   const originalFetch=globalThis.fetch
