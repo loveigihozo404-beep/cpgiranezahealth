@@ -83,14 +83,15 @@ export function readApiConfig(env: Environment = process.env): ApiConfig {
     throw new ApiError(500, 'INVALID_SERVER_CONFIGURATION', 'The API session configuration is invalid.')
   }
   return {
-    databaseUrl: env.DATABASE_URL?.trim() || null,
+    databaseUrl: env.SUPABASE_DATABASE_URL?.trim() || env.DATABASE_URL?.trim() || null,
     allowedOrigins: parseAllowedOrigins(env.CPGH_ALLOWED_ORIGINS, env),
     sessionDays,
   }
 }
 
 export function requireDatabaseUrl(env: Environment = process.env): string {
-  const configured = env.DATABASE_URL?.trim()
+  const supabaseConfigured = env.SUPABASE_DATABASE_URL?.trim()
+  const configured = supabaseConfigured || env.DATABASE_URL?.trim()
   if (!configured) {
     throw new ApiError(503, 'DATABASE_NOT_CONFIGURED', 'The API database is not configured.')
   }
@@ -119,14 +120,37 @@ export function requireDatabaseUrl(env: Environment = process.env): string {
   if (deployed && loopback) {
     throw new ApiError(503, 'DATABASE_CONFIGURATION_INVALID', 'A hosted PostgreSQL database is required in deployed environments.')
   }
-  if (vercelEnvironment === 'preview') {
+  if (vercelEnvironment === 'preview' && supabaseConfigured) {
+    const expectedHost = env.CPGH_SUPABASE_DATABASE_HOST?.trim().toLowerCase() ?? ''
+    const expectedDatabase = env.CPGH_SUPABASE_DATABASE_NAME?.trim() ?? ''
+    const expectedUser = env.CPGH_SUPABASE_DATABASE_USER?.trim() ?? ''
+    let databaseName = ''
+    let databaseUser = ''
+    try {
+      databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''))
+      databaseUser = decodeURIComponent(parsed.username)
+    } catch {
+      throw new ApiError(503, 'DATABASE_CONFIGURATION_INVALID', 'The Supabase Preview database configuration is invalid.')
+    }
+    if (
+      !expectedHost
+      || hostname !== expectedHost
+      || (!hostname.endsWith('.supabase.com') && !hostname.endsWith('.supabase.co'))
+      || !expectedDatabase
+      || databaseName !== expectedDatabase
+      || !expectedUser
+      || databaseUser !== expectedUser
+    ) {
+      throw new ApiError(503, 'DATABASE_CONFIGURATION_INVALID', 'The Preview database target does not match its isolated Supabase configuration.')
+    }
+  } else if (vercelEnvironment === 'preview') {
     const expectedHost = env.CPGH_PREVIEW_DATABASE_HOST?.trim().toLowerCase() ?? ''
     const expectedDatabase = env.CPGH_PREVIEW_DATABASE_NAME?.trim() ?? ''
     const expectedUser = env.CPGH_PREVIEW_DATABASE_USER?.trim() ?? ''
     let databaseName = ''
     let databaseUser = ''
     try {
-      databaseName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''))
+      databaseName = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''))
       databaseUser = decodeURIComponent(parsed.username)
     } catch {
       throw new ApiError(503, 'DATABASE_CONFIGURATION_INVALID', 'The Preview database configuration is invalid.')
