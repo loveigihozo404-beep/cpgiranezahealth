@@ -161,6 +161,7 @@ test('Vercel config keeps the Vite output, media routes, and SPA fallback', () =
   assert.deepEqual(rewrites, [
     ['/uploads/images/:filename', '/api/media/images/:filename'],
     ['/uploads/videos/:filename', '/api/media/videos/:filename'],
+    ['/api/:path*', '/api/[...path]'],
     ['/(.*)', '/index.html'],
   ])
   assert.equal(rewrites.at(-1)?.[1], '/index.html')
