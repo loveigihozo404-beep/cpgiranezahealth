@@ -701,6 +701,42 @@ function VerifyEmail() {
 }
 function Gallery() {
   const media = useSiteContent('content.media', MEDIA_DEFAULTS)
+  const [galleryItems, setGalleryItems] = useState<Array<{ id: string | number; image_url: string; caption?: string | null; category?: string | null }>>([])
+  const [galleryLoading, setGalleryLoading] = useState(true)
+  const [galleryError, setGalleryError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function loadGallery() {
+      try {
+        const { data, error } = await apiClient
+          .from('gallery')
+          .select('id,category,caption,image_url,created_at')
+          .order('created_at', { ascending: false })
+          .limit(60)
+        if (error) throw error
+        if (active) {
+          const validItems = Array.isArray(data)
+            ? data.filter((item: { image_url?: unknown }) => typeof item.image_url === 'string' && item.image_url.trim())
+            : []
+          setGalleryItems(validItems)
+          setGalleryError('')
+        }
+      } catch (error: unknown) {
+        if (active) setGalleryError(error instanceof Error ? error.message : 'Gallery photos could not be loaded.')
+      } finally {
+        if (active) setGalleryLoading(false)
+      }
+    }
+    void loadGallery()
+    return () => { active = false }
+  }, [])
+
+  const fallbackImages = [
+    media.galleryFallback1, media.galleryFallback2, media.galleryFallback3,
+    media.galleryFallback4, media.galleryFallback5, media.galleryFallback6,
+  ]
+
   return (
     <>
       <PageIntro eyebrow="Gallery" title="A glimpse into learning and care." text="A growing collection of moments from our programs and community work." />
@@ -714,7 +750,29 @@ function Gallery() {
               </video>
             </div>
           )}
-          <div className="gallery-grid">{[media.galleryFallback1, media.galleryFallback2, media.galleryFallback3, media.galleryFallback4, media.galleryFallback5, media.galleryFallback6].map((image, i) => <img key={image} src={image} alt={`CarePath Training Institute moment ${i + 1}`} />)}</div>
+          {galleryLoading ? (
+            <p role="status" aria-live="polite">Loading photos…</p>
+          ) : galleryItems.length > 0 ? (
+            <div className="gallery-grid">
+              {galleryItems.map((item, index) => (
+                <img
+                  key={String(item.id)}
+                  src={item.image_url}
+                  alt={item.caption?.trim() || item.category?.trim() || `CarePath Training Institute moment ${index + 1}`}
+                  loading="lazy"
+                />
+              ))}
+            </div>
+          ) : (
+            <>
+              {galleryError && <p role="status">The latest gallery photos could not be loaded. Showing the saved website images instead.</p>}
+              <div className="gallery-grid">
+                {fallbackImages.filter((image): image is string => typeof image === 'string' && image.trim().length > 0).map((image, index) => (
+                  <img key={image} src={image} alt={`CarePath Training Institute moment ${index + 1}`} loading="lazy" />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </>
