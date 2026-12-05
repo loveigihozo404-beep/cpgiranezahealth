@@ -2180,105 +2180,51 @@ function StudentSchedule() {
   )
 }
 
+function openCertificatePrintWindow(info: { student: string; course: string; number: string; code: string; date: string }): void {
+  const escapeHtml = (value: string) => String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character))
+  const student = escapeHtml(info.student), course = escapeHtml(info.course || 'Training course')
+  const number = escapeHtml(info.number), code = escapeHtml(info.code), date = escapeHtml(formatDate(info.date))
+  const verifyUrl = 'https://www.cpgiranezahealth.rw/verify-certificate?code=' + encodeURIComponent(info.code)
+  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=2&data=' + encodeURIComponent(verifyUrl)
+  const printWindow = window.open('', '_blank', 'width=1200,height=850')
+  if (!printWindow) throw new Error('Please allow pop-ups to print or save your certificate.')
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + number + ' - CarePath Certificate</title><style>' +
+    '@page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;width:297mm;height:210mm;background:#fff;color:#10244a;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.sheet{position:relative;width:297mm;height:210mm;padding:10mm 15mm;overflow:hidden;background:radial-gradient(ellipse at center,#fff 0%,#fffefa 78%,#fff8e9 100%)}.frame{position:absolute;inset:3mm;border:2mm solid #092f68;outline:1px solid #d6aa4c;outline-offset:-5mm;pointer-events:none}.inner{position:absolute;inset:8mm;border:1px solid #c69b43;pointer-events:none}' +
+    '.corner{position:absolute;color:#d0a342;font:22mm Georgia,serif;line-height:1}.tl{top:4mm;left:7mm}.tr{top:4mm;right:7mm;transform:scaleX(-1)}.bl{bottom:4mm;left:7mm;transform:scaleY(-1)}.br{bottom:4mm;right:7mm;transform:scale(-1)}' +
+    '.header{position:relative;z-index:1;height:36mm;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:5mm}.brand img{width:35mm;height:29mm;object-fit:contain}.brand b{display:block;font-size:22pt;color:#10244a}.brand span{display:block;font-size:14pt}.brand small{display:block;color:#26713b;font-size:8pt;margin-top:2mm}.number{position:absolute;right:22mm;top:35mm;text-align:right;font-size:9pt}.number b{display:block;font-size:12pt;text-decoration:underline;margin-top:1mm}' +
+    '.title{text-align:center;color:#092f68;font:normal 42pt Georgia,serif;letter-spacing:2px;margin:0}.subtitle{display:flex;align-items:center;justify-content:center;gap:5mm;color:#a47a2b;font:20pt Georgia,serif;letter-spacing:2px}.subtitle:before,.subtitle:after{content:"";width:27mm;border-top:1px solid #c49a3e}.intro{text-align:center;font-size:12pt;margin:2mm 0 0}.student{font:italic 34pt "Brush Script MT","Segoe Script",cursive;text-align:center;color:#0b1d42;width:190mm;margin:0 auto;border-bottom:1px solid #c69b3c;padding-bottom:1mm}.complete{text-align:center;font-size:11pt;margin:2mm 0 1mm}.course{width:max-content;max-width:220mm;margin:5mm auto 2mm;padding:2mm 8mm;border-top:1px solid #c69b3c;border-bottom:1px solid #c69b3c;text-align:center;font:bold 21pt Arial,sans-serif;letter-spacing:1px;color:#0a2e63}.recognition{text-align:center;font-size:10pt;margin:2mm 0}.issued{text-align:center;font-size:10pt;margin:2mm 0}.issued b{color:#092e67;margin-left:2mm}' +
+    '.footer{position:absolute;left:18mm;right:18mm;bottom:13mm;display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8mm;align-items:end}.signature{text-align:center}.signature .line{border-top:1px solid #c69b3c;margin:0 auto 2mm;width:65mm}.signature b{font-size:9pt}.signature span{display:block;font-size:8pt;margin-top:1mm}.seal{justify-self:center;width:37mm;height:37mm;border:2px solid #c69b3c;border-radius:50%;outline:1px solid #c69b3c;outline-offset:2mm;background:#102c59;color:#f3d27c;display:grid;place-content:center;text-align:center;font:10pt Georgia,serif;line-height:1.3}.verify{display:grid;grid-template-columns:27mm 1fr;gap:4mm;align-items:center;font-size:8pt;overflow-wrap:anywhere}.verify img{width:26mm;height:26mm}.verify b{display:block;color:#092e67;font-size:10pt;margin-bottom:2mm}.verify strong{display:block;color:#092e67;margin-top:2mm}.owner{position:absolute;left:0;right:0;bottom:5mm;text-align:center;color:#10244a;font:14pt Georgia,serif}.owner small{display:block;color:#a47a2b;font-size:10pt;margin-bottom:1mm;letter-spacing:1px}.note{position:absolute;bottom:1.5mm;left:0;right:0;text-align:center;font-size:6.5pt;color:#46516a}' +
+    '@media screen{body{width:100%;height:auto;background:#e8edf5}.sheet{margin:12px auto;box-shadow:0 8px 35px #182d4a33}}@media print{html,body{width:297mm;height:210mm}.sheet{margin:0}}' +
+    '</style></head><body><main class="sheet"><div class="frame"></div><div class="inner"></div><span class="corner tl">❧</span><span class="corner tr">❧</span><span class="corner bl">❧</span><span class="corner br">❧</span>' +
+    '<header class="header"><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="CarePath logo"><div><b>CarePath</b><span>International Health Academy</span><small>Empowering competence,<br>inspiring care, transforming communities.</small></div></div></header>' +
+    '<div class="number">Certificate No.<b>' + number + '</b></div><h1 class="title">CERTIFICATE</h1><div class="subtitle">OF COMPLETION</div><p class="intro">This is to certify that</p><div class="student">' + student + '</div><p class="complete">has successfully completed all the requirements of the program</p><h2 class="course">' + course + '</h2><p class="recognition">and is hereby awarded this certificate in recognition of their dedication,<br>hard work and commitment to excellence.</p><p class="issued">Date Issued: <b>' + date + '</b></p>' +
+    '<footer class="footer"><div class="signature"><div class="line"></div><b>Institute Director</b><span>CarePath International Health Academy</span></div><div class="seal">EXCELLENCE<br>COMPASSION<br>INTEGRITY<br>★</div><div class="verify"><img src="' + qrUrl + '" alt="Scan to verify certificate"><div><b>VERIFY THIS CERTIFICATE</b>Open: ' + verifyUrl + '<strong>Verification Code</strong>' + code + '</div></div></footer><div class="owner"><small>INSTITUTE OWNER</small>HATANGIMBABAZI Vincent</div><p class="note">Digitally generated certificate. Verify authenticity using the QR code or certificate verification code.</p></main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},900)})</script></body></html>'
+  printWindow.document.open()
+  printWindow.document.write(html)
+  printWindow.document.close()
+}
+
 function StudentCertificates() {
   const [items, setItems] = useState<Array<{ id: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState('')
 
-  const downloadCertificate = async (item: { id: string; file_path?: string; file_name?: string }) => {
-    if (!item.file_path) return
+  const downloadCertificate = async (item: CertificateRow) => {
     try {
       setDownloading(item.id)
-      const url = await createPrivateFileUrl('certificates', item.file_path)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = item.file_name || 'certificate.pdf'
-      anchor.target = '_blank'
-      anchor.click()
+      const profile = await getCurrentProfile()
+      openCertificatePrintWindow({
+        student: profile?.full_name || 'Student',
+        course: firstRelation(item.courses)?.title || 'Training course',
+        number: item.certificate_number,
+        code: item.verification_code,
+        date: item.issue_date,
+      })
     } catch (downloadError: unknown) {
-      setError(downloadError instanceof Error ? downloadError.message : 'Certificate download failed.')
+      setError(downloadError instanceof Error ? downloadError.message : 'Certificate could not be prepared.')
     } finally { setDownloading('') }
-  }
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        if (!apiClient) throw new Error('The PHP API is unavailable.')
-        const currentProfile = await getCurrentProfile()
-        if (!currentProfile) throw new Error('Your profile is unavailable.')
-        let { data, error: queryError } = await apiClient.from('certificates').select('id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
-        if (queryError?.code === '42703') {
-          const fallback = await apiClient.from('certificates').select('id,certificate_number,issue_date,status,verification_code,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
-          data = (fallback.data ?? []) as typeof data
-          queryError = fallback.error
-        }
-        if (!active) return
-        if (queryError) throw queryError
-        setItems(data ?? [])
-      } catch (loadError: unknown) {
-        setError(loadError instanceof Error ? loadError.message : 'Unable to load certificates.')
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    load()
-    return () => { active = false }
-  }, [])
-
-  if (loading) return <div className="student-section"><div className="student-panel"><p>Loading certificates…</p></div></div>
-  if (error) return <div className="student-section"><div className="student-panel student-error"><p>{error}</p></div></div>
-
-  return (
-    <div className="student-section">
-      <div className="student-panel">
-        <div className="student-panel-header">
-          <h3>Certificates</h3>
-          <Link to="/verify-certificate">Verify certificate</Link>
-        </div>
-
-        {items.length === 0 ? (
-          <p className="student-empty-state">No certificates have been issued yet.</p>
-        ) : (
-          <div className="student-card-grid">
-            {items.map(item => {
-              const course = firstRelation(item.courses)
-              return <article key={item.id} className="student-certificate-card">
-                <div className="student-course-header">
-                  <div>
-                    <span className="student-course-tag">Certificate</span>
-                    <h4>{course?.title || 'Course certificate'}</h4>
-                  </div>
-                  <span className={`student-status-badge status-${(item.status || 'VALID').toLowerCase()}`}>{formatStatusLabel(item.status)}</span>
-                </div>
-                <ul>
-                  <li><strong>Number:</strong> {item.certificate_number}</li>
-                  <li><strong>Issue date:</strong> {formatDate(item.issue_date)}</li>
-                  <li><strong>Verification code:</strong> {item.verification_code}</li>
-                </ul>
-                <div className="student-card-actions">
-                  <Link to="/verify-certificate">Verify certificate</Link>
-                  {item.file_path ? <button type="button" className="button button-light" onClick={() => downloadCertificate(item)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Download certificate'}</button> : <span className="student-file-missing">Certificate file is not available yet.</span>}
-                </div>
-              </article>
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function StudentNotifications() {
-  const [items, setItems] = useState<Array<{ id: string; title: string; message: string; type: string; read_at?: string; created_at: string }>>([])
-  const [loading, setLoading] = useState(true)
-
-  const refresh = async () => {
-    if (!apiClient) return
-    const currentProfile = await getCurrentProfile()
-    if (!currentProfile) return
-    const { data, error } = await apiClient.from('notifications').select('*').eq('user_id', currentProfile.id).order('created_at', { ascending: false })
-    if (!error) setItems(data ?? [])
   }
 
   useEffect(() => {
