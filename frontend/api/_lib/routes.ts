@@ -43,16 +43,16 @@ export function resolveRoute(path: string): RouteDefinition | null {
   if (path === '/uploads/images') return { name: 'uploads-images', methods: ['POST'], implemented: true, legacyPath: '/api/uploads/images' }
   if (path === '/uploads/videos') return { name: 'uploads-videos', methods: ['POST'], implemented: true, legacyPath: '/api/uploads/videos' }
   if (path === '/cron/email') return { name: 'email-worker', methods: ['GET', 'POST'], implemented: true, legacyPath: '/api/cron/email' }
-  if (/^\\/media\\/(?:images|videos)\\/[a-f0-9]{32}\\.(?:jpg|png|webp|gif|mp4|webm|ogv)$/i.test(path)) {
+  if (/^\/media\/(?:images|videos)\/[a-f0-9]{32}\.(?:jpg|png|webp|gif|mp4|webm|ogv)$/i.test(path)) {
     const isVideo = path.startsWith('/media/videos/')
     return { name: isVideo ? 'legacy-video-media' : 'legacy-image-media', methods: ['GET', 'HEAD'], implemented: true, legacyPath: isVideo ? '/uploads/videos/:filename' : '/uploads/images/:filename' }
   }
-  const dbMatch = /^\\/db\\/([a-z_]+)$/.exec(path)
+  const dbMatch = /^\/db\/([a-z_]+)$/.exec(path)
   if (dbMatch) {
     if (!LEGACY_DB_TABLES.has(dbMatch[1])) return { name: 'unknown-db-table', methods: ['POST'], implemented: false, legacyPath: '/api/db/:table' }
     return { name: 'db-table', methods: ['POST'], implemented: true, legacyPath: '/api/db/:table' }
   }
-  const rpcMatch = /^\\/rpc\\/([a-z_]+)$/.exec(path)
+  const rpcMatch = /^\/rpc\/([a-z_]+)$/.exec(path)
   if (rpcMatch) {
     if (!LEGACY_RPC_NAMES.has(rpcMatch[1])) return { name: 'unknown-rpc', methods: ['POST'], implemented: false, legacyPath: '/api/rpc/:function' }
     return { name: 'rpc', methods: ['POST'], implemented: true, legacyPath: '/api/rpc/:function' }
