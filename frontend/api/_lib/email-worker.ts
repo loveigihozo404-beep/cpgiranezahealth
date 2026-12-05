@@ -45,8 +45,13 @@ function mailConfig(env:WorkerEnvironment):MailConfig {
   const provider=requested || (env.RESEND_API_KEY?.trim()?'resend':'brevo')
   if(provider!=='brevo'&&provider!=='resend') throw new ApiError(503,'EMAIL_UNAVAILABLE','The configured email provider is not supported.')
   const apiKey=(provider==='resend'?env.RESEND_API_KEY:env.CPGH_BREVO_API_KEY)?.trim()??''
-  const from=(provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)?.trim()??''
-  const fromName=(env.CPGH_MAIL_FROM_NAME?.trim()??'CP Giraneza Health').replace(/[\\r\\n\\u0000-\\u001f\\u007f]/g,' ').slice(0,100)
+  const rawFrom=(provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)?.trim()??''
+  let from=rawFrom
+  let fromName=(env.CPGH_MAIL_FROM_NAME?.trim()??'CP Giraneza Health').replace(/[\\r\\n\\u0000-\\u001f\\u007f]/g,' ').slice(0,100)
+  if(provider==='resend'){
+    const formatted=/^([^<>\\r\\n]{1,100})\\s*<([^<>\\s]+@[^<>\\s]+)>$/.exec(rawFrom)
+    if(formatted){fromName=formatted[1].trim()||fromName;from=formatted[2].trim()}
+  }
   if(apiKey.length<20||apiKey.length>512||/[\\r\\n]/.test(apiKey)||!/^\\S+@\\S+\\.\\S+$/.test(from)||/[\\r\\n]/.test(from)) {
     throw new ApiError(503,'EMAIL_UNAVAILABLE',provider==='resend'?'Resend email delivery is not configured.':'Brevo email delivery is not configured.')
   }
