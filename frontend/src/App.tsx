@@ -2354,12 +2354,15 @@ h1{position:relative;z-index:2;text-align:center;color:#082f70;font: bold 25pt A
   printWindow.document.close()
 }
 function StudentCertificates() {
-  const [items, setItems] = useState<Array<{ id: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }>>([])
+  type CertificateRow = { id: string; course_id?: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }
+  type EnrollmentRow = { id: string; course_id: string; status: string; courses?: { title?: string }[] | { title?: string }; course_schedules?: { ends_at?: string }[] | { ends_at?: string } }
+  const [items, setItems] = useState<CertificateRow[]>([])
+  const [enrollments, setEnrollments] = useState<EnrollmentRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState('')
 
-  const downloadCertificate = async (item: { id: string; certificate_number: string; verification_code: string; issue_date: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }) => {
+  const downloadCertificate = async (item: CertificateRow) => {
     try {
       setDownloading(item.id)
       if (!item.file_path) {
@@ -2377,46 +2380,40 @@ function StudentCertificates() {
       setError(downloadError instanceof Error ? downloadError.message : 'Certificate download failed.')
     } finally { setDownloading('') }
   }
+
   useEffect(() => {
     let active = true
     async function load() {
       try {
-        if (!apiClient) throw new Error('The PHP API is unavailable.')
+        if (!apiClient) throw new Error('The application API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        // Issuance is performed server-side after account verification and schedule end-time checks.
-        await apiClient.rpc('issue_eligible_certificates')
-        // Certificate.student_id references the legacy health student record (numeric ID),
-        // not the Supabase auth/profile UUID. Resolve the signed-in student by email first.
+        // Eligible certificates are issued automatically by the server. No separate admin approval is required.
+        const { error: issuanceError } = await apiClient.rpc('issue_eligible_certificates')
+        if (issuanceError) throw issuanceError
         const { data: studentRecord, error: studentError } = await apiClient
-          .from('health')
-          .select('id')
-          .eq('email', currentProfile.email)
-          .order('id', { ascending: true })
-          .limit(1)
-          .maybeSingle()
+          .from('health').select('id').eq('email', currentProfile.email)
+          .order('id', { ascending: true }).limit(1).maybeSingle()
         if (studentError) throw studentError
         if (!studentRecord?.id) {
-          setItems([])
+          if (active) { setItems([]); setEnrollments([]) }
           return
         }
-        let { data, error: queryError } = await apiClient.from('certificates')
-          .select('id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)')
-          .eq('student_id', studentRecord.id)
-          .order('issue_date', { ascending: false })
-        if (queryError?.code === '42703') {
-          const fallback = await apiClient.from('certificates')
-            .select('id,certificate_number,issue_date,status,verification_code,courses(title)')
-            .eq('student_id', studentRecord.id)
-            .order('issue_date', { ascending: false })
-          data = (fallback.data ?? []) as typeof data
-          queryError = fallback.error
-        }
+        const [certificateResult, enrollmentResult] = await Promise.all([
+          apiClient.from('certificates')
+            .select('id,course_id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)')
+            .eq('student_id', studentRecord.id).order('issue_date', { ascending: false }),
+          apiClient.from('enrollments')
+            .select('id,course_id,status,courses(title),course_schedules(ends_at)')
+            .eq('student_id', studentRecord.id).order('created_at', { ascending: false }),
+        ])
+        if (certificateResult.error) throw certificateResult.error
+        if (enrollmentResult.error) throw enrollmentResult.error
         if (!active) return
-        if (queryError) throw queryError
-        setItems(data ?? [])
+        setItems((certificateResult.data ?? []) as CertificateRow[])
+        setEnrollments((enrollmentResult.data ?? []) as EnrollmentRow[])
       } catch (loadError: unknown) {
-        setError(loadError instanceof Error ? loadError.message : 'Unable to load certificates.')
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load certificates.')
       } finally {
         if (active) setLoading(false)
       }
@@ -2426,7 +2423,11 @@ function StudentCertificates() {
   }, [])
 
   if (loading) return <div className="student-section"><div className="student-panel"><p>Loading certificates…</p></div></div>
-  if (error) return <div className="student-section"><div className="student-panel student-error"><p>{error}</p></div></div>
+  if (error) return <div className="student-section"><div className="student-panel student-error"><p>{error}</p><button type="button" className="button button-light" onClick={() => window.location.reload()}>Try again</button></div></div>
+
+  const issuedCourseIds = new Set(items.map(item => String(item.course_id ?? '')))
+  const pendingCourses = enrollments.filter(item => !issuedCourseIds.has(String(item.course_id)))
+  const isCompleted = (status: string) => status.trim().toUpperCase() === 'COMPLETED'
 
   return (
     <div className="student-section">
@@ -2435,19 +2436,16 @@ function StudentCertificates() {
           <h3>Certificates</h3>
           <Link to="/verify-certificate">Verify certificate</Link>
         </div>
-
-        {items.length === 0 ? (
-          <p className="student-empty-state">No certificates have been issued yet.</p>
+        <p className="student-empty-state">Certificates are issued automatically when your course is marked COMPLETED and your student account is active and verified. You do not need to wait for a separate certificate approval from an administrator.</p>
+        {items.length === 0 && pendingCourses.length === 0 ? (
+          <p className="student-empty-state">No course enrollments were found for your account yet.</p>
         ) : (
           <div className="student-card-grid">
             {items.map(item => {
               const course = firstRelation(item.courses)
               return <article key={item.id} className="student-certificate-card">
                 <div className="student-course-header">
-                  <div>
-                    <span className="student-course-tag">Certificate</span>
-                    <h4>{course?.title || 'Course certificate'}</h4>
-                  </div>
+                  <div><span className="student-course-tag">Certificate</span><h4>{course?.title || 'Course certificate'}</h4></div>
                   <span className={`student-status-badge status-${(item.status || 'VALID').toLowerCase()}`}>{formatStatusLabel(item.status)}</span>
                 </div>
                 <ul>
@@ -2458,6 +2456,20 @@ function StudentCertificates() {
                 <div className="student-card-actions">
                   <Link to="/verify-certificate">Verify certificate</Link>
                   <button type="button" className="button button-light" onClick={() => downloadCertificate(item)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Download certificate PDF'}</button>
+                </div>
+              </article>
+            })}
+            {pendingCourses.map(item => {
+              const course = firstRelation(item.courses)
+              const completed = isCompleted(item.status || '')
+              return <article key={`pending-${item.id}`} className="student-certificate-card">
+                <div className="student-course-header">
+                  <div><span className="student-course-tag">Course certificate</span><h4>{course?.title || 'Training course'}</h4></div>
+                  <span className={`student-status-badge status-${completed ? 'pending' : 'in-progress'}`}>{completed ? 'Preparing certificate' : formatStatusLabel(item.status)}</span>
+                </div>
+                <p>{completed ? 'Your course is marked completed. If your account is active and verified, the certificate will be generated automatically. Refresh this page in a moment.' : 'Complete this course first. The Download Certificate button will become available automatically after completion.'}</p>
+                <div className="student-card-actions">
+                  <button type="button" className="button button-light" disabled>{completed ? 'Certificate being prepared' : 'Available after completion'}</button>
                 </div>
               </article>
             })}
