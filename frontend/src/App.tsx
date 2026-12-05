@@ -2307,8 +2307,8 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   const printWindow = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=850')
   if (!printWindow) throw new Error('Please allow pop-ups for this website to print or save your certificate.')
   printWindow.document.open()
-  printWindow.document.write(\`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>\${number} - CarePath Certificate</title>
+  printWindow.document.write(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${number} - CarePath Certificate</title>
 <style>
 @page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;width:297mm;height:210mm;background:#fffdf8;color:#111;font-family:Georgia,'Times New Roman',serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet{position:relative;width:297mm;height:210mm;padding:10mm 14mm 9mm;overflow:hidden;background:radial-gradient(ellipse at center,#fff 0%,#fffefa 72%,#fff8e9 100%)}
@@ -2324,10 +2324,10 @@ h1{position:relative;z-index:2;text-align:center;color:#082f70;font: bold 25pt A
 @media screen{body{width:100%;height:auto;background:#e8edf5}.sheet{margin:12px auto;box-shadow:0 8px 35px #182d4a33}}@media print{html,body{width:297mm;height:210mm}.sheet{margin:0}}
 </style></head><body><main class="sheet"><div class="outer"></div><div class="inner"></div><div class="ribbon top"></div><div class="ribbon bottom"></div><div class="corner tl">❦</div><div class="corner tr">❦</div><div class="corner bl">❦</div><div class="corner br">❦</div><div class="medal"></div>
 <header class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="CarePath Training Institute logo"><small>Empowering competence, inspiring care, transforming communities.</small></header>
-<h1>CERTIFICATE OF COMPLETION</h1><div class="ornament"></div><p class="intro">This is to certify that</p><div class="name">\${student}</div><p class="completed">has successfully completed the training course</p><h2 class="course">\${course}</h2><p class="dedication">with good performance and dedication</p>
-<section class="meta"><div><strong>DATE OF COMPLETION</strong>\${date}</div><div><strong>INSTITUTION</strong>CarePath Training Institute</div><div><strong>CERTIFICATE ID</strong>\${number}</div></section>
-<footer class="bottom"><div class="verify"><strong>VERIFY CERTIFICATE</strong><span>Visit: \${verifyUrl}</span><span>Verification Code: \${code}</span></div><div class="seal"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt=""><span>CAREPATH TRAINING INSTITUTE</span><span>KIGALI · RWANDA</span></div><div class="signature"><div class="line"></div><strong>Director</strong><span>CarePath Training Institute</span></div></footer></main>
-<script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},700)})</script></body></html>\`)
+<h1>CERTIFICATE OF COMPLETION</h1><div class="ornament"></div><p class="intro">This is to certify that</p><div class="name">${student}</div><p class="completed">has successfully completed the training course</p><h2 class="course">${course}</h2><p class="dedication">with good performance and dedication</p>
+<section class="meta"><div><strong>DATE OF COMPLETION</strong>${date}</div><div><strong>INSTITUTION</strong>CarePath Training Institute</div><div><strong>CERTIFICATE ID</strong>${number}</div></section>
+<footer class="bottom"><div class="verify"><strong>VERIFY CERTIFICATE</strong><span>Visit: ${verifyUrl}</span><span>Verification Code: ${code}</span></div><div class="seal"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt=""><span>CAREPATH TRAINING INSTITUTE</span><span>KIGALI · RWANDA</span></div><div class="signature"><div class="line"></div><strong>Director</strong><span>CarePath Training Institute</span></div></footer></main>
+<script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},700)})</script></body></html>`)
   printWindow.document.close()
 }
 function StudentCertificates() {
