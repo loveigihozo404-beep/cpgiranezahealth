@@ -460,14 +460,12 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
   const user = await optionalUser(request,database)
   const isPublic = publicFlag(course.is_material_public)
   if (!isPublic) {
-    let allowed = user?.role === 'ADMIN' || Boolean(user && String(file.owner_id ?? '') === user.id)
-    if (!allowed && user) {
-      const enrollments = await database.query<{allowed:boolean}>("SELECT EXISTS(SELECT 1 FROM enrollments WHERE course_id=$1::numeric AND student_id=$2::numeric AND upper(status) IN ('APPROVED','COMPLETED')) AS allowed",[course.id,user.id])
-      allowed = publicFlag(enrollments[0]?.allowed)
-    }
+    // Private course materials are available to every authenticated student.
+    // Enrollment approval is an administrative workflow and must not block learning access.
+    const allowed = user?.role === 'ADMIN' || user?.role === 'STUDENT'
     if (!allowed) {
       if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:true})); return }
-      throw new ApiError(user ? 403 : 401,'FORBIDDEN','Course material is restricted to enrolled learners.')
+      throw new ApiError(user ? 403 : 401,'FORBIDDEN','Sign in with a student account to access course materials.')
     }
   }
   const name = safeObjectName(course.material_name || file.original_name,'course-material')
