@@ -1084,6 +1084,32 @@ export async function handleRpcRoute(name:string,request:RequestLike,database:Da
     for(const row of rows){if(row.id!==undefined)row.id=String(row.id)}
     return {status:200,body:{data:rows}}
   }
+  if (name==='issue_eligible_certificates') {
+    if (!user || user.role !== 'STUDENT') throw new ApiError(403,'FORBIDDEN','Only a signed-in student can request their own certificates.')
+    const account = await database.query<{id:string;email_verified:boolean;status:string;name:string}>(
+      `SELECT id::text AS id,email_verified,status,COALESCE(NULLIF(name,''),trim(COALESCE(first_name,'') || ' ' || COALESCE(last_name,''))) AS name
+       FROM health WHERE id=$1::numeric AND lower(email)=$2 LIMIT 1`,[user.id,user.email])
+    const student = account[0]
+    if (!student || !(student.email_verified === true || student.email_verified === 1 || student.email_verified === '1' || student.email_verified === 't') || !['ACTIVE','APPROVED','STUDENT'].includes(String(student.status ?? '').toUpperCase())) {
+      throw new ApiError(403,'CERTIFICATE_ACCOUNT_NOT_ELIGIBLE','Your student account must be active and email-verified before certificates can be issued.')
+    }
+    const issued = await database.query<QueryRow>(
+      `INSERT INTO certificates(student_id,course_id,certificate_number,verification_code,issue_date,status)
+       SELECT e.student_id,e.course_id,
+         'CPGH-' || to_char(current_date,'YYYY') || '-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,10)),
+         'VC-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,12)),
+         current_date,'VALID'
+       FROM enrollments e
+       JOIN course_schedules cs ON cs.id=e.schedule_id AND cs.course_id=e.course_id
+       WHERE e.student_id=$1::numeric
+         AND upper(COALESCE(e.status,'')) NOT IN ('CANCELLED','CANCELED','REJECTED','WITHDRAWN')
+         AND e.schedule_id IS NOT NULL
+         AND cs.ends_at <= now()
+         AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.student_id=e.student_id AND c.course_id=e.course_id)
+       RETURNING id::text AS id,student_id::text AS student_id,course_id::text AS course_id,certificate_number,verification_code,issue_date,status`,
+      [user.id])
+    return {status:200,body:{data:issued,count:issued.length}}
+  }
   if (name==='verify_certificate') {
     const code=typeof body.p_code==='string'?body.p_code.trim():''
     if (!code || code.length>120) throw new ApiError(422,'VALIDATION_ERROR','Enter a valid certificate number or code.')
