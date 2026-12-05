@@ -172,24 +172,41 @@ function supabaseObjectPath(bucket: string, path: string, isPublic = false): str
   return `/storage/v1/object/${isPublic ? 'public/' : ''}${bucket}/${encodeURIComponent(path)}`
 }
 
-async function initializeSupabaseImageUpload(config: SupabaseStorageConfig, path: string): Promise<string> {
-  const endpoint = new URL(`/storage/v1/object/upload/sign/site-images/${encodeURIComponent(path)}`, config.url)
+async function initializeSupabaseUpload(config: SupabaseStorageConfig,bucket:string,path:string): Promise<string> {
+  if(!PRIVATE_BUCKETS.has(bucket)&&!['site-images','site-videos'].includes(bucket)) throw new ApiError(422,'VALIDATION_ERROR','The storage bucket is not available.')
+  const endpoint = new URL(`/storage/v1/object/upload/sign/${bucket}/${encodeURIComponent(path)}`, config.url)
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: supabaseStorageHeaders(config, { 'content-type': 'application/json' }),
     body: JSON.stringify({ upsert: false }),
   })
-  if (!response.ok) throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage could not prepare the upload.')
+  if (!response.ok) throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'File storage could not prepare the upload.')
   let result: Record<string, unknown>
-  try { result = await response.json() as Record<string, unknown> } catch { throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage returned an invalid upload authorization.') }
+  try { result = await response.json() as Record<string, unknown> } catch { throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'File storage returned an invalid upload authorization.') }
   const signedPath = typeof result.url === 'string' ? result.url : ''
   const signedToken = typeof result.token === 'string' ? result.token : ''
-  if (!signedPath.startsWith('/object/upload/sign/site-images/') || !signedToken) {
-    throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Image storage returned an invalid upload authorization.')
+  if (!signedPath.startsWith(`/object/upload/sign/${bucket}/`) || !signedToken) {
+    throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'File storage returned an invalid upload authorization.')
   }
   const uploadUrl = new URL(`/storage/v1${signedPath}`, config.url)
   uploadUrl.searchParams.set('token', signedToken)
   return uploadUrl.toString()
+}
+
+async function createSupabaseSignedDownload(config:SupabaseStorageConfig,bucket:string,path:string,filename:string,expiresIn=300):Promise<string>{
+  const endpoint=new URL(`/storage/v1/object/sign/${bucket}/${encodeURIComponent(path)}`,config.url)
+  const response=await fetch(endpoint,{method:'POST',headers:supabaseStorageHeaders(config,{'content-type':'application/json'}),body:JSON.stringify({expiresIn,download:filename})})
+  if(!response.ok)throw new ApiError(503,'STORAGE_UNAVAILABLE','The file download could not be prepared.')
+  let result:Record<string,unknown>
+  try{result=await response.json() as Record<string,unknown>}catch{throw new ApiError(503,'STORAGE_UNAVAILABLE','Storage returned an invalid download authorization.')}
+  const signed=typeof result.signedURL==='string'?result.signedURL:typeof result.signedUrl==='string'?result.signedUrl:''
+  if(!signed)throw new ApiError(503,'STORAGE_UNAVAILABLE','Storage returned an invalid download authorization.')
+  return new URL(signed,config.url).toString()
+}
+
+async function deleteSupabaseObject(config:SupabaseStorageConfig,bucket:string,path:string):Promise<void>{
+  const response=await fetch(new URL(supabaseObjectPath(bucket,path),config.url),{method:'DELETE',headers:supabaseStorageHeaders(config)})
+  if(!response.ok&&response.status!==404)throw new ApiError(503,'STORAGE_UNAVAILABLE','The file could not be removed.')
 }
 
 async function r2Head(config: ReturnType<typeof readR2Config>, key: string): Promise<{ size: number; mime: string }> {
