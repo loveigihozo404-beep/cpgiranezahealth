@@ -23,10 +23,19 @@ export async function uploadDirectFile<TFile extends Blob & { name: string }, TR
     throw new Error('The file upload could not be authorized. Please try again.')
   }
   const isR2Target = /^[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/i.test(target.hostname)
-  const isSupabaseImageTarget = target.hostname === 'zqwpqwfbrfrhutnbisui.supabase.co'
-    && target.pathname.startsWith('/storage/v1/object/upload/sign/site-images/')
+  const supabaseUploadMatch = /^\/storage\/v1\/object\/upload\/sign\/([a-z0-9-]+)\/.+$/i.exec(target.pathname)
+  const allowedSupabaseBuckets = new Set([
+    'course-files', 'certificates', 'gallery', 'career-files', 'profile-images',
+    'homecare-files', 'admission-files', 'site-images', 'site-videos',
+  ])
+  const isSupabaseTarget = target.hostname === 'zqwpqwfbrfrhutnbisui.supabase.co'
+    && target.username === ''
+    && target.password === ''
+    && target.port === ''
     && target.searchParams.has('token')
-  if (target.protocol !== 'https:' || (!isR2Target && !isSupabaseImageTarget)) {
+    && supabaseUploadMatch !== null
+    && allowedSupabaseBuckets.has(supabaseUploadMatch[1].toLowerCase())
+  if (target.protocol !== 'https:' || target.hash !== '' || (!isR2Target && !isSupabaseTarget)) {
     throw new Error('The file upload could not be authorized. Please try again.')
   }
 
