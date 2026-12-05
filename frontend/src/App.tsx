@@ -2080,7 +2080,8 @@ function StudentCourses() {
         if (!apiClient) throw new Error('The application API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        await apiClient.rpc('issue_eligible_certificates')
+        const { error: issuanceError } = await apiClient.rpc('issue_eligible_certificates')
+        if (issuanceError) throw issuanceError
         const [{ data, error: queryError }, { data: certificateRows, error: certificateError }] = await Promise.all([
           apiClient.from('enrollments')
             .select('id,status,created_at,course_id,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)')
