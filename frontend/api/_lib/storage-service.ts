@@ -292,21 +292,16 @@ async function handleInitUpload(endpoint: 'private'|'image'|'video', request: St
   const originalName = safeObjectName(body.name ?? body.filename, endpoint === 'image' ? 'image' : endpoint === 'video' ? 'video' : 'file')
   const { type,size } = validateType(bucket,endpoint,originalName,body.type ?? body.mime,body.size)
   await consumeRateLimit(database,env,'file-upload',user?.id ?? guest ?? request.ip ?? 'anonymous',30,3600)
-  const diskName = newObjectId(32)
+  // New objects use Supabase Storage so course documents do not depend on a separately billed R2 account.
+  const diskName = `s${newObjectId(31)}`
   const publicMedia = endpoint !== 'private'
   const path = `${newObjectId(publicMedia ? 16 : 24)}.${type.extension}`
   const expiresAt = Date.now() + 15 * 60 * 1000
-  if (endpoint === 'image') {
-    const config = readSupabaseStorageConfig(env)
-    const token = createSupabaseUploadToken(config,{bucket,path,diskName,originalName,mime:type.mime,size,ownerId:user?.id ?? null,guestHash:user ? null : guest,publicMedia:true,exp:expiresAt})
-    const uploadUrl = await initializeSupabaseImageUpload(config,path)
-    return { status:200, body:{ uploadToken:token,uploadUrl,headers:{'content-type':type.mime},expiresAt,name:originalName,type:type.mime,size } }
-  }
-  const config = readR2Config(env)
-  const token = createUploadToken(config,{bucket,path,diskName,originalName,mime:type.mime,size,ownerId:user?.id ?? null,guestHash:user ? null : guest,publicMedia,exp:expiresAt})
-  const uploadUrl = presignPut(config,privateObjectKey(diskName,true),type.mime,600,size)
-  if (publicMedia) return { status:200, body:{ uploadToken:token,uploadUrl:uploadUrl.url,headers:uploadUrl.headers,expiresAt:uploadUrl.expiresAt,name:originalName,type:type.mime,size } }
-  return { status:200, body:{ data:{ path,name:originalName,type:type.mime,size },uploadToken:token,uploadUrl:uploadUrl.url,headers:uploadUrl.headers,expiresAt:uploadUrl.expiresAt } }
+  const config = readSupabaseStorageConfig(env)
+  const token = createSupabaseUploadToken(config,{bucket,path,diskName,originalName,mime:type.mime,size,ownerId:user?.id ?? null,guestHash:user ? null : guest,publicMedia,exp:expiresAt})
+  const uploadUrl = await initializeSupabaseUpload(config,bucket,path)
+  if (endpoint === 'private') return { status:200, body:{ data:{ path,name:originalName,type:type.mime,size },uploadToken:token,uploadUrl,headers:{'content-type':type.mime},expiresAt,name:originalName,type:type.mime,size } }
+  return { status:200, body:{ uploadToken:token,uploadUrl,headers:{'content-type':type.mime},expiresAt,name:originalName,type:type.mime,size } }
 }
 
 async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request: StorageRequest, database: Database, env: StorageEnv): Promise<{ status:number; body:Record<string,unknown> }> {
