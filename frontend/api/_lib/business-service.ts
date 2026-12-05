@@ -760,7 +760,7 @@ async function writeMutation(table: string, op: Operation, values: Record<string
   if (op === 'insert' && table === 'certificates') {
     const studentId=String(values.student_id ?? '')
     const courseId=String(values.course_id ?? '')
-    if (!/^\\d{1,20}$/.test(studentId) || !/^\\d{1,20}$/.test(courseId)) throw new ApiError(422,'VALIDATION_ERROR','Choose a valid student and course.')
+    if (!/^\d{1,20}$/.test(studentId) || !/^\d{1,20}$/.test(courseId)) throw new ApiError(422,'VALIDATION_ERROR','Choose a valid student and course.')
     const eligible=await database.query<{id:string}>(`SELECT e.id::text AS id FROM enrollments e JOIN health h ON h.id=e.student_id WHERE e.student_id=$1::numeric AND e.course_id=$2::numeric AND upper(e.status)='COMPLETED' AND COALESCE(h.email_verified,0)=1 AND upper(COALESCE(h.status,'')) IN ('ACTIVE','APPROVED','STUDENT') LIMIT 1`,[studentId,courseId])
     if (!eligible[0]) throw new ApiError(409,'CERTIFICATE_NOT_ELIGIBLE','A certificate can only be issued after the student has a completed enrollment and an active, verified account.')
   }
