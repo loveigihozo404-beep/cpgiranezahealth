@@ -1815,8 +1815,9 @@ function RegistrationPanel() {
     const phone = String(formData.get('phone') || '').trim()
     const location = String(formData.get('location') || '').trim()
 
-    if (!courseId || !scheduleId || !phone || !location || !note) {
-      setError('Please choose a course and training schedule, then complete the phone number, location and note fields.')
+    const hasAvailableSchedule = schedules.some(schedule => String(schedule.course_id) === courseId)
+    if (!courseId || (hasAvailableSchedule && !scheduleId) || !phone || !location || !note) {
+      setError('Please choose a course and an available training schedule when one is offered, then complete the phone number, location and note fields.')
       return
     }
 
@@ -1883,11 +1884,11 @@ function RegistrationPanel() {
             </label>
             <label>
               <span>Training schedule</span>
-              <select name="schedule_id" defaultValue="" required disabled={!selectedCourseId || schedules.filter(schedule => String(schedule.course_id) === selectedCourseId).length === 0}>
+              <select name="schedule_id" defaultValue="" required={schedules.some(schedule => String(schedule.course_id) === selectedCourseId)} disabled={!selectedCourseId || schedules.filter(schedule => String(schedule.course_id) === selectedCourseId).length === 0}>
                 <option value="" disabled>{selectedCourseId ? 'Select an available schedule' : 'Choose a course first'}</option>
                 {schedules.filter(schedule => String(schedule.course_id) === selectedCourseId).map(schedule => <option key={schedule.id} value={schedule.id}>{formatDateTime(schedule.starts_at)} – {formatDateTime(schedule.ends_at)}{schedule.location ? ` · ${schedule.location}` : ''}{schedule.trainer ? ` · ${schedule.trainer}` : ''}</option>)}
               </select>
-              {selectedCourseId && schedules.every(schedule => String(schedule.course_id) !== selectedCourseId) && <small>No available schedule has been published for this course yet. Please contact the institute.</small>}
+              {selectedCourseId && schedules.every(schedule => String(schedule.course_id) !== selectedCourseId) && <small>No future schedule is available yet. You may still submit your registration; the institute will assign your training schedule.</small>}
             </label>
             <label>
               <span>Location</span>
