@@ -757,6 +757,13 @@ async function writeMutation(table: string, op: Operation, values: Record<string
     const allowed = table === 'enrollments' && op === 'insert' || table === 'notifications' && op === 'delete'
     if (!allowed) throw new ApiError(403, 'FORBIDDEN', 'Administrator access is required for this operation.')
   }
+  if (op === 'insert' && table === 'certificates') {
+    const studentId=String(values.student_id ?? '')
+    const courseId=String(values.course_id ?? '')
+    if (!/^\\d{1,20}$/.test(studentId) || !/^\\d{1,20}$/.test(courseId)) throw new ApiError(422,'VALIDATION_ERROR','Choose a valid student and course.')
+    const eligible=await database.query<{id:string}>(`SELECT e.id::text AS id FROM enrollments e JOIN health h ON h.id=e.student_id WHERE e.student_id=$1::numeric AND e.course_id=$2::numeric AND upper(e.status)='COMPLETED' AND COALESCE(h.email_verified,0)=1 AND upper(COALESCE(h.status,'')) IN ('ACTIVE','APPROVED','STUDENT') LIMIT 1`,[studentId,courseId])
+    if (!eligible[0]) throw new ApiError(409,'CERTIFICATE_NOT_ELIGIBLE','A certificate can only be issued after the student has a completed enrollment and an active, verified account.')
+  }
   if (op === 'insert' && !PUBLIC_INSERT.has(table) && user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to create this record.')
   if (op === 'insert' && user.role === 'STUDENT' && table !== 'enrollments' && table !== 'admission_applications') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to create this record.')
   if (op === 'update' && user.role === 'STUDENT' && table !== 'notifications') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to update this record.')
@@ -782,6 +789,13 @@ async function writeMutation(table: string, op: Operation, values: Record<string
     if (table === 'admission_applications' && normalized.status !== undefined && !['DRAFT','SUBMITTED','UNDER_REVIEW','ADDITIONAL_INFO_REQUIRED','ACCEPTED','REJECTED'].includes(String(normalized.status))) throw new ApiError(422,'VALIDATION_ERROR','The application status is invalid.')
     if (table === 'enrollments' && normalized.status !== undefined && !['PENDING','APPROVED','REJECTED','WAITLISTED','COMPLETED','CANCELLED'].includes(String(normalized.status))) throw new ApiError(422,'VALIDATION_ERROR','The enrollment status is invalid.')
     if (table === 'certificates' && normalized.status !== undefined && !['VALID','REVOKED','EXPIRED'].includes(String(normalized.status))) throw new ApiError(422,'VALIDATION_ERROR','The certificate status is invalid.')
+    if (table === 'certificates' && String(normalized.status ?? '').toUpperCase() === 'VALID') {
+      const target=Array.isArray(body.filters)?body.filters.find((filter)=>isPlainObject(filter)&&filter.field==='id'&&(filter.op??'eq')==='eq'):null
+      if (target && isPlainObject(target)) {
+        const eligible=await database.query<{id:string}>(`SELECT c.id::text AS id FROM certificates c JOIN enrollments e ON e.student_id=c.student_id AND e.course_id=c.course_id JOIN health h ON h.id=c.student_id WHERE c.id=$1::numeric AND upper(e.status)='COMPLETED' AND COALESCE(h.email_verified,0)=1 AND upper(COALESCE(h.status,'')) IN ('ACTIVE','APPROVED','STUDENT') LIMIT 1`,[String(target.value ?? '')])
+        if (!eligible[0]) throw new ApiError(409,'CERTIFICATE_NOT_ELIGIBLE','A certificate can only be approved after the student has a completed enrollment and an active, verified account.')
+      }
+    }
     const params: unknown[] = []
     const where = mutationWhere(table,body.filters,params,user,table === 'site_settings')
     if (table === 'notifications' && user.role !== 'ADMIN') where.push(`t."user_id" = $${params.push(user.id)}`)
@@ -1085,30 +1099,9 @@ export async function handleRpcRoute(name:string,request:RequestLike,database:Da
     return {status:200,body:{data:rows}}
   }
   if (name==='issue_eligible_certificates') {
-    if (!user || user.role !== 'STUDENT') throw new ApiError(403,'FORBIDDEN','Only a signed-in student can request their own certificates.')
-    const account = await database.query<{id:string;email_verified:boolean;status:string;name:string}>(
-      `SELECT id::text AS id,email_verified,status,COALESCE(NULLIF(name,''),trim(COALESCE(first_name,'') || ' ' || COALESCE(last_name,''))) AS name
-       FROM health WHERE id=$1::numeric AND lower(email)=$2 LIMIT 1`,[user.id,user.email])
-    const student = account[0]
-    if (!student || !(student.email_verified === true || student.email_verified === 1 || student.email_verified === '1' || student.email_verified === 't') || !['ACTIVE','APPROVED','STUDENT'].includes(String(student.status ?? '').toUpperCase())) {
-      throw new ApiError(403,'CERTIFICATE_ACCOUNT_NOT_ELIGIBLE','Your student account must be active and email-verified before certificates can be issued.')
-    }
-    const issued = await database.query<QueryRow>(
-      `INSERT INTO certificates(student_id,course_id,certificate_number,verification_code,issue_date,status)
-       SELECT e.student_id,e.course_id,
-         'CPGH-' || to_char(current_date,'YYYY') || '-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,10)),
-         'VC-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,12)),
-         current_date,'VALID'
-       FROM enrollments e
-       LEFT JOIN course_schedules cs ON cs.id=e.schedule_id AND cs.course_id=e.course_id
-       WHERE e.student_id=$1::numeric
-         AND upper(COALESCE(e.status,''))='COMPLETED'
-         AND (e.schedule_id IS NULL OR cs.ends_at <= now())
-         AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.student_id=e.student_id AND c.course_id=e.course_id)
-       ON CONFLICT (student_id,course_id) DO NOTHING
-       RETURNING id::text AS id,student_id::text AS student_id,course_id::text AS course_id,certificate_number,verification_code,issue_date,status`,
-      [user.id])
-    return {status:200,body:{data:issued,count:issued.length}}
+    if (!user || user.role !== 'STUDENT') throw new ApiError(403,'FORBIDDEN','Only a signed-in student can view their own certificate status.')
+    // Student requests never issue certificates. Admin must review and issue explicitly.
+    return {status:200,body:{data:[],count:0}}
   }
   if (name==='verify_certificate') {
     const code=typeof body.p_code==='string'?body.p_code.trim():''
