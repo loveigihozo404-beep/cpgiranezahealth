@@ -2331,7 +2331,7 @@ function StudentSchedule() {
 function openCertificatePrintWindow(info: { student: string; course: string; number: string; code: string; date: string }): void {
   const escapeHtml = (value: string) => String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character))
   const student = escapeHtml(info.student)
-  const course = escapeHtml(info.course || 'Health Care Assistant')
+  const course = escapeHtml(info.course || 'Training course')
   const number = escapeHtml(info.number)
   const code = escapeHtml(info.code)
   const date = escapeHtml(formatDate(info.date))
@@ -2347,15 +2347,15 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
     '.sheet{position:relative;width:297mm;height:210mm;padding:10mm 15mm;overflow:hidden;background:radial-gradient(ellipse at center,#fff 0%,#fffefa 75%,#fff8e9 100%)}' +
     '.frame{position:absolute;inset:3mm;border:2mm solid #092f68;outline:1px solid #d6aa4c;outline-offset:-5mm;pointer-events:none}.inner{position:absolute;inset:8mm;border:1px solid #c69b43;pointer-events:none}' +
     '.corner{position:absolute;color:#d0a342;font:22mm Georgia,serif;line-height:1}.tl{top:4mm;left:7mm}.tr{top:4mm;right:7mm;transform:scaleX(-1)}.bl{bottom:4mm;left:7mm;transform:scaleY(-1)}.br{bottom:4mm;right:7mm;transform:scale(-1)}' +
-    '.header{position:relative;z-index:1;height:36mm;display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;gap:8mm}.brand{display:flex;align-items:center;gap:5mm}.brand img{width:36mm;height:27mm;object-fit:contain}.brand b{display:block;font-size:22pt}.brand span{display:block;font-size:14pt;color:#122c58}.brand small{display:block;color:#26713b;font-size:8pt;margin-top:2mm}.divider{height:24mm;background:#d2a747}.partner{text-align:center;color:#9b7428}.partner small{display:block;font-size:9pt}.lead-logo{display:block;width:72mm;height:22mm;object-fit:contain;margin:2mm auto 0}' +
+    '.header{position:relative;z-index:1;height:36mm;display:flex;align-items:center;justify-content:center}.brand{display:flex;align-items:center;justify-content:center;gap:5mm;text-align:left}.brand img{width:36mm;height:27mm;object-fit:contain}.brand b{display:block;font-size:22pt}.brand span{display:block;font-size:14pt;color:#122c58}.brand small{display:block;color:#26713b;font-size:8pt;margin-top:2mm}' +
     '.number{position:absolute;right:22mm;top:38mm;text-align:center;font-size:9pt}.number b{display:block;font-size:12pt;text-decoration:underline;margin-top:1mm}.title{text-align:center;color:#092f68;font:normal 42pt Georgia,serif;letter-spacing:2px;margin:1mm 0 0}.subtitle{display:flex;align-items:center;justify-content:center;gap:5mm;color:#a47a2b;font:21pt Georgia,serif;letter-spacing:2px}.subtitle:before,.subtitle:after{content:"";width:27mm;border-top:1px solid #c49a3e}' +
     '.intro{text-align:center;font-size:12pt;margin:2mm 0 0}.student{font:italic 36pt "Brush Script MT","Segoe Script",cursive;text-align:center;color:#0b1d42;width:190mm;margin:0 auto;border-bottom:1px solid #c69b3c;padding-bottom:1mm}.complete{text-align:center;font-size:11pt;margin:2mm 0 1mm}.program{text-align:center;font:bold 24pt Arial,sans-serif;letter-spacing:1px;color:#0a2e63;margin:0}.partnerline{text-align:center;font:16pt Georgia,serif;color:#a27b2d;margin:1mm 0}.course{text-align:center;font:bold 11pt Arial,sans-serif;color:#102e61;margin:1mm 0}.recognition{text-align:center;font-size:10pt;margin:2mm 0}.issued{text-align:center;font-size:10pt;margin:2mm 0}.issued b{color:#092e67;margin-left:2mm}' +
-    '.footer{position:absolute;left:13mm;right:13mm;bottom:10mm;display:grid;grid-template-columns:1fr 1.05fr .78fr 1.1fr;gap:3mm;align-items:end}.signature{text-align:center}.signature img{display:block;width:39mm;height:23mm;object-fit:contain;margin:0 auto 1mm}.signature b{font-size:9pt}.signature span{display:block;font-size:8pt;margin-top:1mm}.stamp{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}.stamp img{display:block;width:42mm;height:42mm;object-fit:contain;object-position:center;margin:0 auto 1mm;filter:contrast(1.12)}.stamp span{font-size:8pt;font-weight:bold;color:#173e83}.qr{text-align:center;font-size:8pt;color:#102e61}.qr img{display:block;width:25mm;height:25mm;object-fit:contain;margin:0 auto 1mm}.qr span{display:block;font-weight:bold}.verify{font-size:8pt;overflow-wrap:anywhere}.verify b{display:block;color:#092e67;font-size:10pt;margin-bottom:2mm}.verify strong{display:block;color:#092e67;margin-top:2mm}.note{position:absolute;bottom:3mm;left:0;right:0;text-align:center;font-size:7pt;color:#46516a}' +
+    '.footer{position:absolute;left:20mm;right:20mm;bottom:10mm;display:grid;grid-template-columns:1fr .8fr 1.1fr;gap:8mm;align-items:end}.signature{text-align:center}.signature img{display:block;width:39mm;height:23mm;object-fit:contain;margin:0 auto 1mm}.signature b{font-size:9pt}.signature span{display:block;font-size:8pt;margin-top:1mm}.qr{text-align:center;font-size:8pt;color:#102e61}.qr img{display:block;width:25mm;height:25mm;object-fit:contain;margin:0 auto 1mm}.qr span{display:block;font-weight:bold}.verify{font-size:8pt;overflow-wrap:anywhere}.verify b{display:block;color:#092e67;font-size:10pt;margin-bottom:2mm}.verify strong{display:block;color:#092e67;margin-top:2mm}.note{position:absolute;bottom:3mm;left:0;right:0;text-align:center;font-size:7pt;color:#46516a}' +
     '@media screen{body{width:100%;height:auto;background:#e8edf5}.sheet{margin:12px auto;box-shadow:0 8px 35px #182d4a33}}@media print{html,body{width:297mm;height:210mm}.sheet{margin:0}}' +
     '</style></head><body><main class="sheet"><div class="frame"></div><div class="inner"></div><span class="corner tl">❧</span><span class="corner tr">❧</span><span class="corner bl">❧</span><span class="corner br">❧</span>' +
-    '<header class="header"><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="CarePath logo"><div><b>CarePath</b><span>Training Institute</span><small>Empowering competence,<br>inspiring care, transforming communities.</small></div></div><div class="divider"></div><div class="partner"><small>In Partnership With</small><img class="lead-logo" src="' + leadLogo + '" alt="LEAD Academy — Learn Today Lead Tomorrow"></div></header>' +
-    '<div class="number">Certificate No.<b>' + number + '</b></div><h1 class="title">CERTIFICATE</h1><div class="subtitle">OF COMPLETION</div><p class="intro">This is to certify that</p><div class="student">' + student + '</div><p class="complete">has successfully completed all the requirements of the program</p><h2 class="program">HEALTH CARE ASSISTANT</h2><p class="partnerline">WITH LEAD ACADEMY</p><p class="course">COURSE: ' + course + '</p><p class="recognition">and is hereby awarded this certificate in recognition of their dedication,<br>hard work and commitment to excellence.</p><p class="issued">Date Issued: <b>' + date + '</b></p>' +
-    '<footer class="footer"><div class="signature"><img src="' + directorSignature + '" alt="Director signature"><b>Institute Director</b><span>CarePath Training Institute Ltd</span></div><div class="stamp"><img src="' + instituteStamp + '" alt="CarePath Training Institute official stamp"><span>CAREPATH TRAINING INSTITUTE LTD</span></div><div class="qr"><img src="' + qrUrl + '" alt="Scan to verify certificate"><span>SCAN TO VERIFY</span>Certificate authenticity</div><div class="verify"><b>VERIFY THIS CERTIFICATE</b>Open: ' + verifyUrl + '<strong>Verification Code</strong>' + code + '</div></footer><p class="note">Digitally generated certificate. Verify authenticity using the QR code or certificate verification code.</p></main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},1200)})</script></body></html>'
+    '<header class="header"><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="CP Giraneza Health logo"><div><b>Carepath</b><span>International Health Academy</span><small>Empowering competence,<br>inspiring care, transforming communities.</small></div></div></header>' +
+    '<div class="number">Certificate No.<b>' + number + '</b></div><h1 class="title">CERTIFICATE</h1><div class="subtitle">OF COMPLETION</div><p class="intro">This is to certify that</p><div class="student">' + student + '</div><p class="complete">has successfully completed the course</p><h2 class="program">' + course + '</h2><p class="recognition">in recognition of the learner’s dedication,<br>hard work and commitment to excellence.</p><p class="issued">Date Issued: <b>' + date + '</b></p>' +
+    '<footer class="footer"><div class="signature"><img src="' + directorSignature + '" alt="Director signature"><b>Institute Director</b><span>Carepath International Health Academy</span></div><div class="qr"><img src="' + qrUrl + '" alt="Scan to verify certificate"><span>SCAN TO VERIFY</span>Certificate authenticity</div><div class="verify"><b>VERIFY THIS CERTIFICATE</b>Open: ' + verifyUrl + '<strong>Verification Code</strong>' + code + '</div></footer><p class="note">Digitally generated certificate. Verify authenticity using the QR code or certificate verification code.</p></main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},1200)})</script></body></html>'
   printWindow.document.open()
   printWindow.document.write(html)
   printWindow.document.close()
@@ -2395,9 +2395,7 @@ function StudentCertificates() {
         if (!apiClient) throw new Error('The application API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        // Eligible certificates are issued automatically by the server. No separate admin approval is required.
-        const { error: issuanceError } = await apiClient.rpc('issue_eligible_certificates')
-        if (issuanceError) throw issuanceError
+        // Certificate issuance is controlled by an administrator after review.
         const { data: studentRecord, error: studentError } = await apiClient
           .from('health').select('id').eq('email', currentProfile.email)
           .order('id', { ascending: true }).limit(1).maybeSingle()
@@ -2409,7 +2407,7 @@ function StudentCertificates() {
         const [certificateResult, enrollmentResult] = await Promise.all([
           apiClient.from('certificates')
             .select('id,course_id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)')
-            .eq('student_id', studentRecord.id).order('issue_date', { ascending: false }),
+            .eq('student_id', studentRecord.id).eq('status', 'VALID').order('issue_date', { ascending: false }),
           apiClient.from('enrollments')
             .select('id,course_id,status,courses(title),course_schedules(ends_at)')
             .eq('student_id', studentRecord.id).order('created_at', { ascending: false }),
@@ -2443,7 +2441,7 @@ function StudentCertificates() {
           <h3>Certificates</h3>
           <Link to="/verify-certificate">Verify certificate</Link>
         </div>
-        <p className="student-empty-state">Certificates are issued automatically when your course is marked COMPLETED and your student account is active and verified. You do not need to wait for a separate certificate approval from an administrator.</p>
+        <p className="student-empty-state">When your course is completed, an administrator reviews your enrollment and approves your certificate. Only approved certificates are available to download here.</p>
         {items.length === 0 && pendingCourses.length === 0 ? (
           <p className="student-empty-state">No course enrollments were found for your account yet.</p>
         ) : (
@@ -2472,11 +2470,11 @@ function StudentCertificates() {
               return <article key={`pending-${item.id}`} className="student-certificate-card">
                 <div className="student-course-header">
                   <div><span className="student-course-tag">Course certificate</span><h4>{course?.title || 'Training course'}</h4></div>
-                  <span className={`student-status-badge status-${completed ? 'pending' : 'in-progress'}`}>{completed ? 'Preparing certificate' : formatStatusLabel(item.status)}</span>
+                  <span className={`student-status-badge status-${completed ? 'pending' : 'in-progress'}`}>{completed ? 'Awaiting Admin approval' : formatStatusLabel(item.status)}</span>
                 </div>
-                <p>{completed ? 'Your course is marked completed. If your account is active and verified, the certificate will be generated automatically. Refresh this page in a moment.' : 'Complete this course first. The Download Certificate button will become available automatically after completion.'}</p>
+                <p>{completed ? 'Your course is completed and is awaiting administrator review. Your certificate will appear here after approval.' : 'Complete this course first. The Download Certificate button will become available automatically after completion.'}</p>
                 <div className="student-card-actions">
-                  <button type="button" className="button button-light" disabled>{completed ? 'Certificate being prepared' : 'Available after completion'}</button>
+                  <button type="button" className="button button-light" disabled>{completed ? 'Awaiting Admin approval' : 'Available after completion'}</button>
                 </div>
               </article>
             })}
