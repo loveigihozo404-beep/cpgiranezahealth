@@ -39,15 +39,18 @@ function secretKey(env:WorkerEnvironment):Buffer {
   return key
 }
 
-function mailConfig(env:WorkerEnvironment):{apiKey:string;from:string;fromName:string} {
-  const apiKey=env.CPGH_BREVO_API_KEY?.trim()??''
-  const from=env.CPGH_MAIL_FROM?.trim()??''
-  const fromName=(env.CPGH_MAIL_FROM_NAME?.trim()??'CP Giraneza Health').replace(/[\r\n\u0000-\u001f\u007f]/g,' ').slice(0,100)
-  if (env.CPGH_EMAIL_PROVIDER && env.CPGH_EMAIL_PROVIDER.toLowerCase()!=='brevo') throw new ApiError(503,'EMAIL_UNAVAILABLE','The configured email provider is not supported.')
-  if (apiKey.length<20||apiKey.length>512||/[\r\n]/.test(apiKey)||!/^\S+@\S+\.\S+$/.test(from)||/[\r\n]/.test(from)) {
-    throw new ApiError(503,'EMAIL_UNAVAILABLE','Brevo email delivery is not configured.')
+type MailConfig={provider:'brevo'|'resend';apiKey:string;from:string;fromName:string}
+function mailConfig(env:WorkerEnvironment):MailConfig {
+  const requested=(env.CPGH_EMAIL_PROVIDER?.trim().toLowerCase()??'')
+  const provider=requested || (env.RESEND_API_KEY?.trim()?'resend':'brevo')
+  if(provider!=='brevo'&&provider!=='resend') throw new ApiError(503,'EMAIL_UNAVAILABLE','The configured email provider is not supported.')
+  const apiKey=(provider==='resend'?env.RESEND_API_KEY:env.CPGH_BREVO_API_KEY)?.trim()??''
+  const from=(provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)?.trim()??''
+  const fromName=(env.CPGH_MAIL_FROM_NAME?.trim()??'CP Giraneza Health').replace(/[\\r\\n\\u0000-\\u001f\\u007f]/g,' ').slice(0,100)
+  if(apiKey.length<20||apiKey.length>512||/[\\r\\n]/.test(apiKey)||!/^\\S+@\\S+\\.\\S+$/.test(from)||/[\\r\\n]/.test(from)) {
+    throw new ApiError(503,'EMAIL_UNAVAILABLE',provider==='resend'?'Resend email delivery is not configured.':'Brevo email delivery is not configured.')
   }
-  return {apiKey,from,fromName}
+  return {provider,apiKey,from,fromName}
 }
 
 export function validateEmailDeliveryConfiguration(env:Environment):void {
@@ -96,19 +99,24 @@ export async function sendBrevoCode(
   const content=emailContent(purpose,code)
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),8_000)
+  const prefix=config.provider
+  const endpoint=prefix==='resend'?'https://api.resend.com/emails':BREVO_URL
+  const payload=prefix==='resend'
+    ? {from:`${config.fromName} <${config.from}>`,to:[email],subject:content.subject,text:content.textContent,html:content.htmlContent}
+    : {sender:{email:config.from,name:config.fromName},to:[{email}],subject:content.subject,textContent:content.textContent,htmlContent:content.htmlContent}
   try {
-    const response=await fetcher(BREVO_URL,{
+    const response=await fetcher(endpoint,{
       method:'POST',signal:controller.signal,
-      headers:{'accept':'application/json','content-type':'application/json','api-key':config.apiKey},
-      body:JSON.stringify({sender:{email:config.from,name:config.fromName},to:[{email}],subject:content.subject,textContent:content.textContent,htmlContent:content.htmlContent}),
+      headers:{'accept':'application/json','content-type':'application/json',[prefix==='resend'?'authorization':'api-key']:`${prefix==='resend'?'Bearer ':''}${config.apiKey}`},
+      body:JSON.stringify(payload),
     })
     if(response.status>=200&&response.status<300) return {accepted:true}
-    if(response.status===401||response.status===403) return {accepted:false,errorCode:`brevo_auth_${response.status}`}
-    if(response.status===429) return {accepted:false,errorCode:'brevo_rate_limited'}
-    if(response.status>=500) return {accepted:false,errorCode:`brevo_server_${response.status}`}
-    return {accepted:false,errorCode:`brevo_rejected_${response.status}`}
+    if(response.status===401||response.status===403) return {accepted:false,errorCode:`${prefix}_auth_${response.status}`}
+    if(response.status===429) return {accepted:false,errorCode:`${prefix}_rate_limited`}
+    if(response.status>=500) return {accepted:false,errorCode:`${prefix}_server_${response.status}`}
+    return {accepted:false,errorCode:`${prefix}_rejected_${response.status}`}
   } catch(error) {
-    return {accepted:false,errorCode:error instanceof Error&&error.name==='AbortError'?'brevo_timeout':'brevo_network_error'}
+    return {accepted:false,errorCode:error instanceof Error&&error.name==='AbortError'?`${prefix}_timeout`:`${prefix}_network_error`}
   } finally { clearTimeout(timeout) }
 }
 
