@@ -174,10 +174,24 @@ export async function fetchEnrollments(): Promise<Enrollment[]> {
   return data ?? []
 }
 
-export async function updateEnrollmentStatus(id: string, status: string, studentId: string) {
+export async function updateEnrollmentStatus(id: string, status: string, studentId: string, courseId?: string) {
   if (!apiClient) return
   const { error } = await apiClient.from('enrollments').update({ status, updated_at: new Date().toISOString() }).eq('id', id)
   if (error) throw error
+  // Issue one certificate automatically when an administrator marks the enrollment completed.
+  if (status === 'COMPLETED' && courseId) {
+    const existing = await apiClient.from('certificates').select('id').eq('student_id', studentId).eq('course_id', courseId).limit(1)
+    if (existing.error) throw existing.error
+    if (!existing.data?.length) {
+      const randomCode = (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2)) .replace(/-/g, '').slice(0, 10).toUpperCase()
+      const certificateNumber = 'CPGH-' + new Date().getFullYear() + '-' + randomCode
+      const { error: certificateError } = await apiClient.from('certificates').insert({
+        student_id: studentId, course_id: courseId, certificate_number: certificateNumber,
+        verification_code: 'VC-' + randomCode, issue_date: new Date().toISOString().slice(0, 10), status: 'VALID'
+      })
+      if (certificateError) throw certificateError
+    }
+  }
   // Notify student (best-effort: a notification failure must not fail the status update)
   const { error: notificationError } = await apiClient.from('notifications').insert({
     user_id: studentId,
