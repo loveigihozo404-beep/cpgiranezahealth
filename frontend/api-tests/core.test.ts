@@ -830,13 +830,21 @@ test('student reads are scoped to the authenticated owner and admin collections 
   assert.equal(owner.response.statusCode, 200)
   assert.match(ownerDb.calls[1].text, /t\."user_id" = \$2/)
   assert.deepEqual(ownerDb.calls[1].params, ['888', '701'])
-  const healthDb = scriptedDatabase([[syntheticAuthRow()]])
+  const healthDb = scriptedDatabase([[syntheticAuthRow()], [{ id: '701' }]])
   const health = await request('/api/db/health', {
     method: 'POST', headers: { authorization: `Bearer ${token}` }, getDatabase: () => healthDb.database,
-    body: { op: 'select', select: '*' },
+    body: { op: 'select', select: 'id', filters: [{ field: 'email', op: 'eq', value: 'synthetic.student@example.rw' }] },
   })
-  assert.equal(health.response.statusCode, 403)
-  assert.equal(healthDb.calls.length, 1)
+  assert.equal(health.response.statusCode, 200)
+  assert.match(healthDb.calls[1].text, /t."id" = \\$2/)
+  assert.deepEqual(healthDb.calls[1].params, ['synthetic.student@example.rw', '701'])
+  const otherHealthDb = scriptedDatabase([[syntheticAuthRow()]])
+  const otherHealth = await request('/api/db/health', {
+    method: 'POST', headers: { authorization: `Bearer ${token}` }, getDatabase: () => otherHealthDb.database,
+    body: { op: 'select', select: 'id', filters: [{ field: 'id', op: 'eq', value: '999' }] },
+  })
+  assert.equal(otherHealth.response.statusCode, 200)
+  assert.deepEqual(otherHealthDb.calls[1].params, ['999', '701'])
 })
 
 test('password hashes and file references are protected by the appropriate role and ownership rules', async () => {
