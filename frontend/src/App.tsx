@@ -2359,7 +2359,7 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   printWindow.document.close()
 }
 function StudentCertificates() {
-  type CertificateRow = { id: string; course_id?: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }
+  type CertificateRow = { id: string; course_id?: string; certificate_number: string; issue_date: string; status: string; verification_code: string; courses?: { title?: string }[] | { title?: string } }
   type EnrollmentRow = { id: string; course_id: string; status: string; courses?: { title?: string }[] | { title?: string }; course_schedules?: { ends_at?: string }[] | { ends_at?: string } }
   const [items, setItems] = useState<CertificateRow[]>([])
   const [enrollments, setEnrollments] = useState<EnrollmentRow[]>([])
@@ -2370,19 +2370,10 @@ function StudentCertificates() {
   const downloadCertificate = async (item: CertificateRow) => {
     try {
       setDownloading(item.id)
-      if (!item.file_path) {
-        const profile = await getCurrentProfile()
-        openCertificatePrintWindow({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date })
-        return
-      }
-      const url = await createPrivateFileUrl('certificates', item.file_path)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = item.file_name || 'certificate.pdf'
-      anchor.target = '_blank'
-      anchor.click()
+      const profile = await getCurrentProfile()
+      openCertificatePrintWindow({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date })
     } catch (downloadError: unknown) {
-      setError(downloadError instanceof Error ? downloadError.message : 'Certificate download failed.')
+      setError(downloadError instanceof Error ? downloadError.message : 'Certificate could not be prepared.')
     } finally { setDownloading('') }
   }
 
@@ -2404,7 +2395,7 @@ function StudentCertificates() {
         }
         const [certificateResult, enrollmentResult] = await Promise.all([
           apiClient.from('certificates')
-            .select('id,course_id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)')
+            .select('id,course_id,certificate_number,issue_date,status,verification_code,courses(title)')
             .eq('student_id', studentRecord.id).eq('status', 'VALID').order('issue_date', { ascending: false }),
           apiClient.from('enrollments')
             .select('id,course_id,status,courses(title),course_schedules(ends_at)')
@@ -2458,7 +2449,7 @@ function StudentCertificates() {
                 </ul>
                 <div className="student-card-actions">
                   <Link to="/verify-certificate">Verify certificate</Link>
-                  <button type="button" className="button button-light" onClick={() => downloadCertificate(item)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Download certificate PDF'}</button>
+                  <button type="button" className="button button-light" onClick={() => downloadCertificate(item)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Print / Save certificate as PDF'}</button>
                 </div>
               </article>
             })}
