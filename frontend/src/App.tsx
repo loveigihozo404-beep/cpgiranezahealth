@@ -1748,10 +1748,11 @@ function RegistrationPanel() {
       const { error: profileError } = await apiClient.from('profiles').update({ phone, updated_at: new Date().toISOString() }).eq('id', profile.id)
       if (profileError) throw profileError
 
+      // The API assigns the initial PENDING status server-side.
+      // Students must not submit or override workflow status themselves.
       const { error: enrollmentError } = await apiClient.from('enrollments').insert({
         student_id: profile.id,
         course_id: courseId,
-        status: 'PENDING',
         application_note: `Location: ${location}\n\nRegistration details: ${note}`
       })
 
