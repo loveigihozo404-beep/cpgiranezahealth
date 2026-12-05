@@ -2296,47 +2296,40 @@ function StudentSchedule() {
   )
 }
 
-function createCertificatePdf(info: { student: string; course: string; number: string; code: string; date: string }): Blob {
-  const safe = (value: string) => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ' ').replace(/[\\()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)
-  const rows = [
-    'CAREPATH TRAINING INSTITUTE',
-    'CERTIFICATE OF COMPLETION',
-    'This certificate is proudly presented to',
-    safe(info.student).toUpperCase(),
-    'for successfully completing the training course',
-    safe(info.course),
-    'Awarded by CarePath Training Institute',
-    'Issue date: ' + safe(info.date),
-    'Certificate No: ' + safe(info.number),
-    'Verification code: ' + safe(info.code),
-    'Verify at: https://www.cpgiranezahealth.rw/verify-certificate',
-    'www.cpgiranezahealth.rw'
-  ]
-  const y = [735, 675, 590, 535, 465, 410, 320, 250, 220, 190, 115, 80]
-  const ops = ['q','0.04 0.28 0.36 RG','4 w','28 28 539 786 re S','0.05 0.55 0.60 rg','BT','/F1 24 Tf','1 0 0 1 210 770 Tm','(CP) Tj','ET','0 0 0 rg','BT']
-  rows.forEach((row, i) => {
-    const size = i === 0 ? 16 : i === 1 ? 19 : i === 3 ? 22 : i === 5 ? 17 : 11
-    ops.push('/F1 ' + size + ' Tf','1 0 0 1 65 ' + y[i] + ' Tm','(' + safe(row) + ') Tj')
-  })
-  ops.push('ET','Q')
-  const stream = ops.join('\n')
-  const objs = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream'
-  ]
-  let pdf = '%PDF-1.4\n'
-  const offsets = [0]
-  objs.forEach((obj, i) => { offsets.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + obj + '\nendobj\n' })
-  const xref = pdf.length
-  pdf += 'xref\n0 6\n0000000000 65535 f \n'
-  for (let i = 1; i <= 5; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n'
-  pdf += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'
-  return new Blob([pdf], { type: 'application/pdf' })
+function openCertificatePrintWindow(info: { student: string; course: string; number: string; code: string; date: string }): void {
+  const escapeHtml = (value: string) => String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character))
+  const student = escapeHtml(info.student)
+  const course = escapeHtml(info.course)
+  const number = escapeHtml(info.number)
+  const code = escapeHtml(info.code)
+  const date = escapeHtml(formatDate(info.date))
+  const verifyUrl = 'https://www.cpgiranezahealth.rw/verify-certificate'
+  const printWindow = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=850')
+  if (!printWindow) throw new Error('Please allow pop-ups for this website to print or save your certificate.')
+  printWindow.document.open()
+  printWindow.document.write(\`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>\${number} - CarePath Certificate</title>
+<style>
+@page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;width:297mm;height:210mm;background:#fffdf8;color:#111;font-family:Georgia,'Times New Roman',serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{position:relative;width:297mm;height:210mm;padding:10mm 14mm 9mm;overflow:hidden;background:radial-gradient(ellipse at center,#fff 0%,#fffefa 72%,#fff8e9 100%)}
+.outer{position:absolute;inset:4mm;border:2.2mm solid #082e70;outline:1mm solid #d8aa45;outline-offset:-5mm;pointer-events:none}
+.inner{position:absolute;inset:9mm;border:1px solid #123e82;pointer-events:none}
+.corner{position:absolute;color:#0b397d;font-size:25mm;line-height:1;font-family:serif}.tl{top:5mm;left:7mm}.tr{top:5mm;right:7mm;transform:scaleX(-1)}.bl{bottom:4mm;left:7mm;transform:scaleY(-1)}.br{bottom:4mm;right:7mm;transform:scale(-1)}
+.ribbon{position:absolute;width:62mm;height:8mm;background:#0a3478;z-index:1}.ribbon:after{content:'';position:absolute;inset:0;border-top:2mm solid #e2b64f}.ribbon.top{top:-4mm;left:-12mm;transform:rotate(-42deg)}.ribbon.bottom{right:-12mm;bottom:-4mm;transform:rotate(-42deg)}
+.brand{position:relative;z-index:2;text-align:center;height:39mm;display:flex;flex-direction:column;align-items:center;justify-content:center}.brand img{width:75mm;height:27mm;object-fit:contain}.brand small{font:italic 9pt Arial,sans-serif;color:#154b83;margin-top:-1mm}
+.medal{position:absolute;left:23mm;top:39mm;width:36mm;height:36mm;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1ad,#d7a52d 48%,#a87512 70%,#ffe9a0);border:2mm ridge #e9c76a;box-shadow:0 2mm 2mm #9b782c55}.medal:before,.medal:after{content:'';position:absolute;top:30mm;width:12mm;height:22mm;background:linear-gradient(90deg,#b88418,#ffe89c,#c38d1c);z-index:-1}.medal:before{left:3mm;transform:rotate(12deg)}.medal:after{right:3mm;transform:rotate(-12deg)}
+h1{position:relative;z-index:2;text-align:center;color:#082f70;font: bold 25pt Arial,sans-serif;letter-spacing:1px;margin:1mm 0 2mm}.ornament{width:105mm;margin:0 auto 5mm;border-top:1px solid #d5a43a;position:relative}.ornament:after{content:'❧ ❖ ❧';position:absolute;left:0;right:0;top:-5mm;text-align:center;color:#c99a32;background:#fffdf8;width:35mm;margin:auto;font-size:16pt}
+.intro{text-align:center;font-size:14pt;margin:7mm 0 2mm}.name{font:italic 34pt 'Brush Script MT','Segoe Script',cursive;color:#0a3478;text-align:center;margin:0 auto 1mm;border-bottom:1.2px solid #0a3478;width:145mm;padding-bottom:1mm}.completed{text-align:center;font-size:14pt;margin:6mm 0 1mm}.course{text-align:center;font:bold 25pt Georgia,serif;color:#103c80;margin:1mm auto 1mm;max-width:210mm}.dedication{text-align:center;font-size:13pt;margin:0}
+.meta{display:flex;justify-content:center;gap:0;margin:10mm 10mm 0;border-top:1px solid #d4a23a;border-bottom:1px solid #d4a23a;padding:3mm 0;font:10pt Arial,sans-serif;color:#082f70}.meta div{flex:1;text-align:center;border-right:1px solid #d4a23a;padding:0 3mm}.meta div:last-child{border:0}.meta strong{display:block;margin-bottom:1mm}.bottom{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;align-items:end;gap:8mm;margin:5mm 10mm 0;font:9pt Arial,sans-serif;color:#102f69}.verify strong{display:block;font-size:10pt;margin-bottom:1mm}.verify span{display:block;color:#111;overflow-wrap:anywhere}.seal{justify-self:center;width:32mm;height:32mm;border:1.4mm double #153e84;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#153e84;font:bold 7pt Arial,sans-serif}.seal img{width:17mm;height:14mm;object-fit:contain}.signature{text-align:center;color:#111}.signature .line{border-bottom:1px solid #0a3478;height:13mm;margin-bottom:1mm}.signature strong{font: bold 12pt Georgia,serif;color:#0a3478}.signature span{display:block;font:9pt Arial,sans-serif;margin-top:1mm}
+@media screen{body{width:100%;height:auto;background:#e8edf5}.sheet{margin:12px auto;box-shadow:0 8px 35px #182d4a33}}@media print{html,body{width:297mm;height:210mm}.sheet{margin:0}}
+</style></head><body><main class="sheet"><div class="outer"></div><div class="inner"></div><div class="ribbon top"></div><div class="ribbon bottom"></div><div class="corner tl">❦</div><div class="corner tr">❦</div><div class="corner bl">❦</div><div class="corner br">❦</div><div class="medal"></div>
+<header class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="CarePath Training Institute logo"><small>Empowering competence, inspiring care, transforming communities.</small></header>
+<h1>CERTIFICATE OF COMPLETION</h1><div class="ornament"></div><p class="intro">This is to certify that</p><div class="name">\${student}</div><p class="completed">has successfully completed the training course</p><h2 class="course">\${course}</h2><p class="dedication">with good performance and dedication</p>
+<section class="meta"><div><strong>DATE OF COMPLETION</strong>\${date}</div><div><strong>INSTITUTION</strong>CarePath Training Institute</div><div><strong>CERTIFICATE ID</strong>\${number}</div></section>
+<footer class="bottom"><div class="verify"><strong>VERIFY CERTIFICATE</strong><span>Visit: \${verifyUrl}</span><span>Verification Code: \${code}</span></div><div class="seal"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt=""><span>CAREPATH TRAINING INSTITUTE</span><span>KIGALI · RWANDA</span></div><div class="signature"><div class="line"></div><strong>Director</strong><span>CarePath Training Institute</span></div></footer></main>
+<script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},700)})</script></body></html>\`)
+  printWindow.document.close()
 }
-
 function StudentCertificates() {
   const [items, setItems] = useState<Array<{ id: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }>>([])
   const [loading, setLoading] = useState(true)
@@ -2348,13 +2341,7 @@ function StudentCertificates() {
       setDownloading(item.id)
       if (!item.file_path) {
         const profile = await getCurrentProfile()
-        const pdf = createCertificatePdf({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date })
-        const blobUrl = URL.createObjectURL(pdf)
-        const downloadLink = document.createElement('a')
-        downloadLink.href = blobUrl
-        downloadLink.download = (item.certificate_number || 'carepath-certificate') + '.pdf'
-        document.body.appendChild(downloadLink); downloadLink.click(); downloadLink.remove()
-        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+        openCertificatePrintWindow({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date })
         return
       }
       const url = await createPrivateFileUrl('certificates', item.file_path)
@@ -2374,9 +2361,29 @@ function StudentCertificates() {
         if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        let { data, error: queryError } = await apiClient.from('certificates').select('id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
+        // Certificate.student_id references the legacy health student record (numeric ID),
+        // not the Supabase auth/profile UUID. Resolve the signed-in student by email first.
+        const { data: studentRecord, error: studentError } = await apiClient
+          .from('health')
+          .select('id')
+          .eq('email', currentProfile.email)
+          .order('id', { ascending: true })
+          .limit(1)
+          .maybeSingle()
+        if (studentError) throw studentError
+        if (!studentRecord?.id) {
+          setItems([])
+          return
+        }
+        let { data, error: queryError } = await apiClient.from('certificates')
+          .select('id,certificate_number,issue_date,status,verification_code,file_path,file_name,courses(title)')
+          .eq('student_id', studentRecord.id)
+          .order('issue_date', { ascending: false })
         if (queryError?.code === '42703') {
-          const fallback = await apiClient.from('certificates').select('id,certificate_number,issue_date,status,verification_code,courses(title)').eq('student_id', currentProfile.id).order('issue_date', { ascending: false })
+          const fallback = await apiClient.from('certificates')
+            .select('id,certificate_number,issue_date,status,verification_code,courses(title)')
+            .eq('student_id', studentRecord.id)
+            .order('issue_date', { ascending: false })
           data = (fallback.data ?? []) as typeof data
           queryError = fallback.error
         }
