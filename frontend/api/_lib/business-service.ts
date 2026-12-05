@@ -757,6 +757,7 @@ async function writeMutation(table: string, op: Operation, values: Record<string
     const allowed = table === 'enrollments' && op === 'insert' || table === 'notifications' && op === 'delete'
     if (!allowed) throw new ApiError(403, 'FORBIDDEN', 'Administrator access is required for this operation.')
   }
+  if (op === 'insert' && !PUBLIC_INSERT.has(table) && user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to create this record.')
   if (op === 'insert' && table === 'certificates') {
     const studentId=String(values.student_id ?? '')
     const courseId=String(values.course_id ?? '')
@@ -764,7 +765,6 @@ async function writeMutation(table: string, op: Operation, values: Record<string
     const eligible=await database.query<{id:string}>(`SELECT e.id::text AS id FROM enrollments e JOIN health h ON h.id=e.student_id WHERE e.student_id=$1::numeric AND e.course_id=$2::numeric AND upper(e.status)='COMPLETED' AND COALESCE(h.email_verified,0)=1 AND upper(COALESCE(h.status,'')) IN ('ACTIVE','APPROVED','STUDENT') LIMIT 1`,[studentId,courseId])
     if (!eligible[0]) throw new ApiError(409,'CERTIFICATE_NOT_ELIGIBLE','A certificate can only be issued after the student has a completed enrollment and an active, verified account.')
   }
-  if (op === 'insert' && !PUBLIC_INSERT.has(table) && user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to create this record.')
   if (op === 'insert' && user.role === 'STUDENT' && table !== 'enrollments' && table !== 'admission_applications') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to create this record.')
   if (op === 'update' && user.role === 'STUDENT' && table !== 'notifications') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to update this record.')
   if (op === 'delete' && user.role === 'STUDENT' && table !== 'notifications') throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to delete this record.')
