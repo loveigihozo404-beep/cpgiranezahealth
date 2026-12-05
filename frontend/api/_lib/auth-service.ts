@@ -8,7 +8,7 @@ import { authenticateBearer, parseBearerToken } from './auth.ts'
 import { consumeRateLimit } from './rate-limit.ts'
 import { hashPassword, verifyPassword } from './passwords.ts'
 import { requireJsonObject, validateEmail, validateNewPassword } from './validation.ts'
-import { validateEmailDeliveryConfiguration } from './email-worker.ts'
+import { dispatchOutboxBatch, validateEmailDeliveryConfiguration } from './email-worker.ts'
 
 export interface AuthRequest {
   headers: IncomingHttpHeaders | Record<string, string | string[] | undefined>
@@ -414,6 +414,11 @@ async function registration(database: Database, request: AuthRequest, env: Envir
     throw error
   }
   if (rows[0]) {
+    // Production uses the configured transactional provider; attempt the first delivery immediately.
+    // The durable outbox remains authoritative and can be retried by the protected worker.
+    if (env.CPGH_EMAIL_PROVIDER?.trim()) {
+      try { await dispatchOutboxBatch(database, env, fetch, 1) } catch { /* Registration remains committed; queued mail can be retried. */ }
+    }
     return { status: 202, body: {
       user: { id: rows[0].id, email: values.email, role: 'STUDENT' },
       session: null,
@@ -631,6 +636,9 @@ async function requestEmailAction(database: Database, request: AuthRequest, env:
       const duplicate = await replayEmailRequest(database, idempotencyHash, email, purpose, true)
       if (duplicate) return duplicate
       throw new ApiError(503, 'EMAIL_UNAVAILABLE', 'The email request could not be queued. Please try again later.')
+    }
+    if (env.CPGH_EMAIL_PROVIDER?.trim()) {
+      try { await dispatchOutboxBatch(database, env, fetch, 1) } catch { /* Keep the durable request queued for retry. */ }
     }
   }
   return { status: 202, body: { ok: true, message: 'If the account is eligible, an email request has been recorded.' } }
