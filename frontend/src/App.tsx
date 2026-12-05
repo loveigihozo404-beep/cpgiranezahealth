@@ -2304,7 +2304,7 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   const code = escapeHtml(info.code)
   const date = escapeHtml(formatDate(info.date))
   const verifyUrl = 'https://www.cpgiranezahealth.rw/verify-certificate'
-  const printWindow = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=850')
+  const printWindow = window.open('', '_blank', 'width=1200,height=850')
   if (!printWindow) throw new Error('Please allow pop-ups for this website to print or save your certificate.')
   printWindow.document.open()
   printWindow.document.write(`<!doctype html>
