@@ -308,9 +308,8 @@ async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request
   const body = jsonBody(request)
   const token = body.uploadToken ?? body.upload_token
   const bucket = endpoint === 'private' ? String(body.bucket ?? '') : endpoint === 'image' ? 'site-images' : 'site-videos'
-  const supabaseConfig = endpoint === 'image' ? readSupabaseStorageConfig(env) : null
-  const r2Config = endpoint === 'image' ? null : readR2Config(env)
-  const claims = supabaseConfig ? verifySupabaseUploadToken(supabaseConfig,token) : verifyUploadToken(r2Config!,token)
+  const config = readSupabaseStorageConfig(env)
+  const claims = verifySupabaseUploadToken(config,token)
   const user = await optionalUser(request,database)
   const guest = guestHash(request)
   assertUploadPermission(bucket,endpoint,user,guest)
@@ -320,60 +319,33 @@ async function handleCompleteUpload(endpoint: 'private'|'image'|'video', request
   const expectedSize = Number(claims.size)
   const mime = String(claims.mime)
   const name = String(claims.originalName)
+  if(!diskName.startsWith('s')||!/^s[a-f0-9]{62}$/.test(diskName)) throw new ApiError(400,'INVALID_UPLOAD_TOKEN','The upload authorization is invalid or expired.')
   const existing = await findFile(database,bucket,logicalPath)
   if (existing && existing.disk_name === diskName && existing.mime === mime && String(existing.size) === String(expectedSize)) {
     if (endpoint === 'private') return {status:200,body:{data:{path:existing.path,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}}
     return {status:200,body:{url:`/api/media/${endpoint === 'image' ? 'images' : 'videos'}/${existing.path}`,name:existing.original_name,type:existing.mime,size:Number(existing.size)}}
   }
-  if (endpoint === 'image' && supabaseConfig) {
-    const objectPath = supabaseObjectPath('site-images',logicalPath)
-    const head = await fetch(new URL(objectPath,supabaseConfig.url), { method:'HEAD', headers:supabaseStorageHeaders(supabaseConfig) })
-    if (head.status === 404) throw new ApiError(404,'FILE_UNAVAILABLE','The uploaded image is unavailable.')
-    if (!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','Image storage is temporarily unavailable.')
-    const actualSize = Number(head.headers.get('content-length'))
-    const actualMime = head.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
-    if (actualSize !== expectedSize || actualMime !== mime) throw new ApiError(422,'INVALID_FILE_SIZE','The uploaded image metadata did not match its authorization.')
-    const bytesResponse = await fetch(new URL(objectPath,supabaseConfig.url), { headers:supabaseStorageHeaders(supabaseConfig, { range:'bytes=0-63' }) })
-    if (!bytesResponse.ok && bytesResponse.status !== 206) throw new ApiError(422,'INVALID_FILE_CONTENT','The uploaded image content could not be verified.')
-    const bytes = new Uint8Array(await bytesResponse.arrayBuffer())
-    if (!sniffMatches(bytes,mime)) throw new ApiError(422,'INVALID_FILE_CONTENT','The uploaded image content does not match its declared type.')
-    try {
-      await database.query('INSERT INTO private_files(bucket,path,disk_name,owner_id,guest_hash,original_name,mime,size) VALUES($1,$2,$3,$4::numeric,$5,$6,$7,$8::numeric)',[
-        bucket,logicalPath,diskName,claims.ownerId ?? null,claims.guestHash ?? null,name,mime,expectedSize,
-      ])
-    } catch (error) {
-      const duplicate = await findFile(database,bucket,logicalPath).catch(()=>null)
-      if (!duplicate || duplicate.disk_name !== diskName) throw error
-    }
-    return {status:201,body:{url:`/api/media/images/${logicalPath}`,name,type:mime,size:expectedSize}}
-  }
-  const config = r2Config!
-  const pendingKey = privateObjectKey(diskName,true)
-  const actual = await r2Head(config,pendingKey)
-  if (actual.size !== expectedSize) throw new ApiError(422,'INVALID_FILE_SIZE','The uploaded file size did not match its authorization.')
-  await verifyObjectBytes(config,pendingKey,mime)
-  const finalKey = privateObjectKey(diskName)
-  const copied = await r2Fetch(presignCopy(config,pendingKey,finalKey,mime),'PUT',fetch,{'x-amz-copy-source':`/${config.bucket}/${pendingKey}`})
-  if (!copied.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','The uploaded file could not be finalized.')
-  const cleanup = await r2Fetch(presignDelete(config,pendingKey),'DELETE')
-  if (!cleanup.ok && cleanup.status !== 404) {
-    const finalDelete = await r2Fetch(presignDelete(config,finalKey),'DELETE')
-    if (!finalDelete.ok && finalDelete.status !== 404) throw new ApiError(503,'STORAGE_UNAVAILABLE','The uploaded file could not be finalized safely.')
-    throw new ApiError(503,'STORAGE_UNAVAILABLE','The uploaded file could not be finalized safely.')
-  }
+  const objectPath = supabaseObjectPath(bucket,logicalPath)
+  const head = await fetch(new URL(objectPath,config.url),{method:'HEAD',headers:supabaseStorageHeaders(config)})
+  if(head.status===404) throw new ApiError(404,'FILE_UNAVAILABLE','The uploaded file is unavailable.')
+  if(!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','File storage is temporarily unavailable.')
+  const actualSize=Number(head.headers.get('content-length'))
+  const actualMime=head.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()??''
+  if(actualSize!==expectedSize||actualMime!==mime) throw new ApiError(422,'INVALID_FILE_SIZE','The uploaded file metadata did not match its authorization.')
+  const bytesResponse=await fetch(new URL(objectPath,config.url),{headers:supabaseStorageHeaders(config,{range:'bytes=0-63'})})
+  if(!bytesResponse.ok&&bytesResponse.status!==206) throw new ApiError(422,'INVALID_FILE_CONTENT','The uploaded file content could not be verified.')
+  const bytes=new Uint8Array(await bytesResponse.arrayBuffer())
+  if(!sniffMatches(bytes,mime)) throw new ApiError(422,'INVALID_FILE_CONTENT','The uploaded file content does not match its declared type.')
   try {
     await database.query('INSERT INTO private_files(bucket,path,disk_name,owner_id,guest_hash,original_name,mime,size) VALUES($1,$2,$3,$4::numeric,$5,$6,$7,$8::numeric)',[
       bucket,logicalPath,diskName,claims.ownerId ?? null,claims.guestHash ?? null,name,mime,expectedSize,
     ])
-  } catch (error) {
-    const duplicate = await findFile(database,bucket,logicalPath).catch(()=>null)
-    if (!duplicate || duplicate.disk_name !== diskName) {
-      await r2Fetch(presignDelete(config,finalKey),'DELETE').catch(()=>undefined)
-      throw error
-    }
+  } catch(error) {
+    const duplicate=await findFile(database,bucket,logicalPath).catch(()=>null)
+    if(!duplicate||duplicate.disk_name!==diskName) throw error
   }
-  if (endpoint === 'private') return {status:201,body:{data:{path:logicalPath,name,type:mime,size:expectedSize}}}
-  return {status:201,body:{url:`/api/media/${endpoint === 'image' ? 'images' : 'videos'}/${logicalPath}`,name,type:mime,size:expectedSize}}
+  if(endpoint==='private') return {status:201,body:{data:{path:logicalPath,name,type:mime,size:expectedSize}}}
+  return {status:201,body:{url:`/api/media/${endpoint==='image'?'images':'videos'}/${logicalPath}`,name,type:mime,size:expectedSize}}
 }
 
 async function handlePrivateFiles(request: StorageRequest, response: ServerResponse, database: Database, env: StorageEnv): Promise<void> {
