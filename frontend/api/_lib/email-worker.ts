@@ -52,7 +52,29 @@ function mailConfig(env:WorkerEnvironment):MailConfig {
     const formatted=/^([^<>\\r\\n]{1,100})\\s*<([^<>\\s]+@[^<>\\s]+)>$/.exec(rawFrom)
     if(formatted){fromName=formatted[1].trim()||fromName;from=formatted[2].trim()}
   }
-  if(apiKey.length<20||apiKey.length>512||/[\\r\\n]/.test(apiKey)||!/^\\S+@\\S+\\.\\S+$/.test(from)||/[\\r\\n]/.test(from)) {
+  const invalidReasons = {
+    apiKeyMissing: apiKey.length === 0,
+    apiKeyLengthInvalid: apiKey.length > 0 && (apiKey.length < 20 || apiKey.length > 512),
+    apiKeyHasNewline: /[\\r\\n]/.test(apiKey),
+    senderMissing: from.length === 0,
+    senderEmailInvalid: from.length > 0 && !/^\\S+@\\S+\\.\\S+$/.test(from),
+    senderHasNewline: /[\\r\\n]/.test(from),
+  }
+  if (Object.values(invalidReasons).some(Boolean)) {
+    // Safe diagnostics only: never log API keys, sender addresses, or secret values.
+    try {
+      console.error(JSON.stringify({
+        event: 'email_provider_configuration_invalid',
+        provider,
+        apiKeyPresent: apiKey.length > 0,
+        apiKeyLength: apiKey.length,
+        senderPresent: from.length > 0,
+        senderDisplayNameFormat: provider === 'resend' ? rawFrom.includes('<') && rawFrom.includes('>') : false,
+        invalidReasons,
+      }))
+    } catch {
+      // Diagnostics must never change the configuration error.
+    }
     throw new ApiError(503,'EMAIL_UNAVAILABLE',provider==='resend'?'Resend email delivery is not configured.':'Brevo email delivery is not configured.')
   }
   return {provider,apiKey,from,fromName}
