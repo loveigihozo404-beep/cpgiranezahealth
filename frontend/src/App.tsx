@@ -1760,6 +1760,8 @@ function StudentOverview() {
 function RegistrationPanel() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [courses, setCourses] = useState<Array<{ id: string; title: string; description: string; duration: string; slug: string }>>([])
+  const [schedules, setSchedules] = useState<Array<{ id: string; course_id: string; starts_at: string; ends_at: string; location?: string; trainer?: string; status?: string; available_seats?: number }>>([])
+  const [selectedCourseId, setSelectedCourseId] = useState('')
   const [enrollments, setEnrollments] = useState<Array<{ id: string; status: string; created_at: string; courses?: { title?: string }[] | { title?: string } }>>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -1772,15 +1774,18 @@ function RegistrationPanel() {
     if (!currentProfile) return
     setProfile(currentProfile)
 
-    const [coursesResult, enrollmentsResult] = await Promise.all([
+    const [coursesResult, schedulesResult, enrollmentsResult] = await Promise.all([
       apiClient.from('courses').select('id,title,description,duration,slug').eq('is_published', true).order('created_at', { ascending: false }),
+      apiClient.from('course_schedules').select('id,course_id,starts_at,ends_at,location,trainer,status,available_seats').order('starts_at', { ascending: true }),
       apiClient.from('enrollments').select('id,status,created_at,courses(title)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
     ])
 
     if (coursesResult.error) throw coursesResult.error
+    if (schedulesResult.error) throw schedulesResult.error
     if (enrollmentsResult.error) throw enrollmentsResult.error
 
     setCourses(coursesResult.data ?? [])
+    setSchedules((schedulesResult.data ?? []).filter(schedule => !['CLOSED','CANCELLED','FULL'].includes(String(schedule.status ?? '').toUpperCase()) && Number(schedule.available_seats ?? 1) > 0 && new Date(schedule.ends_at).getTime() > Date.now()))
     setEnrollments(enrollmentsResult.data ?? [])
   }
 
@@ -1805,12 +1810,13 @@ function RegistrationPanel() {
     if (!apiClient || !profile) return
     const formData = new FormData(form)
     const courseId = String(formData.get('course_id') || '')
+    const scheduleId = String(formData.get('schedule_id') || '')
     const note = String(formData.get('note') || '').trim()
     const phone = String(formData.get('phone') || '').trim()
     const location = String(formData.get('location') || '').trim()
 
-    if (!courseId || !phone || !location || !note) {
-      setError('Please complete the course, phone number, location and note fields.')
+    if (!courseId || !scheduleId || !phone || !location || !note) {
+      setError('Please choose a course and training schedule, then complete the phone number, location and note fields.')
       return
     }
 
@@ -1834,6 +1840,7 @@ function RegistrationPanel() {
       const { error: enrollmentError } = await apiClient.from('enrollments').insert({
         student_id: profile.id,
         course_id: courseId,
+        schedule_id: scheduleId,
         application_note: `Location: ${location}\n\nRegistration details: ${note}`
       })
 
@@ -1841,6 +1848,7 @@ function RegistrationPanel() {
 
       await fetchData()
       form.reset()
+      setSelectedCourseId('')
       setSuccess('Registration submitted successfully. The admin team will review your application.')
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to submit your course registration.')
@@ -1868,10 +1876,18 @@ function RegistrationPanel() {
             </label>
             <label>
               <span>Course</span>
-              <select name="course_id" defaultValue="" required>
+              <select name="course_id" value={selectedCourseId} onChange={event => setSelectedCourseId(event.target.value)} required>
                 <option value="" disabled>Select a course</option>
                 {courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
               </select>
+            </label>
+            <label>
+              <span>Training schedule</span>
+              <select name="schedule_id" defaultValue="" required disabled={!selectedCourseId || schedules.filter(schedule => String(schedule.course_id) === selectedCourseId).length === 0}>
+                <option value="" disabled>{selectedCourseId ? 'Select an available schedule' : 'Choose a course first'}</option>
+                {schedules.filter(schedule => String(schedule.course_id) === selectedCourseId).map(schedule => <option key={schedule.id} value={schedule.id}>{formatDateTime(schedule.starts_at)} – {formatDateTime(schedule.ends_at)}{schedule.location ? ` · ${schedule.location}` : ''}{schedule.trainer ? ` · ${schedule.trainer}` : ''}</option>)}
+              </select>
+              {selectedCourseId && schedules.every(schedule => String(schedule.course_id) !== selectedCourseId) && <small>No available schedule has been published for this course yet. Please contact the institute.</small>}
             </label>
             <label>
               <span>Location</span>
