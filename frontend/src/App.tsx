@@ -941,12 +941,13 @@ function VerifyCertificate() {
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<{ found: boolean; name?: string; course?: string; date?: string } | null>(null)
 
-  async function verify() {
-    if (!code.trim()) return
+  async function verify(value = code) {
+    const lookupCode = value.trim()
+    if (!lookupCode) return
     setChecking(true)
     setResult(null)
     if (!apiClient) { setResult({ found: false }); setChecking(false); return }
-    const { data, error } = await apiClient.rpc('verify_certificate', { p_code: code.trim() })
+    const { data, error } = await apiClient.rpc('verify_certificate', { p_code: lookupCode })
     setChecking(false)
     const certificate = (data as { certificate_number?: string; holder_name?: string; course_title?: string; issue_date?: string }[] | null)?.[0]
     if (!error && certificate) {
@@ -955,6 +956,14 @@ function VerifyCertificate() {
       setResult({ found: false })
     }
   }
+
+  useEffect(() => {
+    const queryCode = new URLSearchParams(window.location.search).get('code')?.trim()
+    if (queryCode) {
+      setCode(queryCode)
+      void verify(queryCode)
+    }
+  }, [])
 
   return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Enter a certificate number or verification code to check an issued CarePath Training Institute certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>Only enter the public certificate identifier. Private learner information is not displayed.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={verify} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>Certificate Verified</strong><span>Holder: {result.name} · Course: {result.course} · Issued: {result.date}</span></> : <><X /><strong>Certificate Not Found</strong><span>No valid certificate matches that code. Contact CarePath Training Institute if you believe this is an error.</span></>}</div>}</div></section></>
 }
@@ -2326,7 +2335,8 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   const number = escapeHtml(info.number)
   const code = escapeHtml(info.code)
   const date = escapeHtml(formatDate(info.date))
-  const verifyUrl = 'https://www.cpgiranezahealth.rw/verify-certificate'
+  const verifyUrl = 'https://www.cpgiranezahealth.rw/verify-certificate?code=' + encodeURIComponent(info.code)
+  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=2&data=' + encodeURIComponent(verifyUrl)
   const printWindow = window.open('', '_blank', 'width=1200,height=850')
   if (!printWindow) throw new Error('Please allow pop-ups for this website to print or save your certificate.')
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + number + ' - CarePath Certificate</title><style>' +
@@ -2337,12 +2347,12 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
     '.header{position:relative;z-index:1;height:36mm;display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;gap:8mm}.brand{display:flex;align-items:center;gap:5mm}.brand img{width:36mm;height:27mm;object-fit:contain}.brand b{display:block;font-size:22pt}.brand span{display:block;font-size:14pt;color:#122c58}.brand small{display:block;color:#26713b;font-size:8pt;margin-top:2mm}.divider{height:24mm;background:#d2a747}.partner{text-align:center;color:#9b7428}.partner small{display:block;font-size:9pt}.lead{font-size:24pt;letter-spacing:2px;color:#0b3068;font-weight:bold}.lead span{display:block;font-size:10pt;letter-spacing:4px}' +
     '.number{position:absolute;right:22mm;top:38mm;text-align:center;font-size:9pt}.number b{display:block;font-size:12pt;text-decoration:underline;margin-top:1mm}.title{text-align:center;color:#092f68;font:normal 42pt Georgia,serif;letter-spacing:2px;margin:1mm 0 0}.subtitle{display:flex;align-items:center;justify-content:center;gap:5mm;color:#a47a2b;font:21pt Georgia,serif;letter-spacing:2px}.subtitle:before,.subtitle:after{content:"";width:27mm;border-top:1px solid #c49a3e}' +
     '.intro{text-align:center;font-size:12pt;margin:2mm 0 0}.student{font:italic 36pt "Brush Script MT","Segoe Script",cursive;text-align:center;color:#0b1d42;width:190mm;margin:0 auto;border-bottom:1px solid #c69b3c;padding-bottom:1mm}.complete{text-align:center;font-size:11pt;margin:2mm 0 1mm}.program{text-align:center;font:bold 24pt Arial,sans-serif;letter-spacing:1px;color:#0a2e63;margin:0}.partnerline{text-align:center;font:16pt Georgia,serif;color:#a27b2d;margin:1mm 0}.course{text-align:center;font:bold 11pt Arial,sans-serif;color:#102e61;margin:1mm 0}.recognition{text-align:center;font-size:10pt;margin:2mm 0}.issued{text-align:center;font-size:10pt;margin:2mm 0}.issued b{color:#092e67;margin-left:2mm}' +
-    '.footer{position:absolute;left:17mm;right:17mm;bottom:13mm;display:grid;grid-template-columns:1.1fr .9fr .9fr 1.1fr;gap:5mm;align-items:end}.signature{text-align:center}.signature .line{height:13mm;border-bottom:1px solid #c49a3e;margin-bottom:1mm}.signature b{font-size:9pt}.signature span{display:block;font-size:8pt;margin-top:1mm}.seal{width:34mm;height:34mm;border:1.2mm double #173e83;border-radius:50%;justify-self:center;display:flex;align-items:center;justify-content:center;text-align:center;color:#173e83;font-size:8pt;font-weight:bold;padding:3mm}.award{width:30mm;height:34mm;border:2mm ridge #d8ad47;border-radius:50%;justify-self:center;display:flex;align-items:center;justify-content:center;text-align:center;color:#8d6418;font-size:8pt;font-weight:bold}.verify{font-size:8pt;overflow-wrap:anywhere}.verify b{display:block;color:#092e67;font-size:10pt;margin-bottom:2mm}.verify strong{display:block;color:#092e67;margin-top:2mm}.note{position:absolute;bottom:4mm;left:0;right:0;text-align:center;font-size:7pt;color:#46516a}' +
+    '.footer{position:absolute;left:20mm;right:20mm;bottom:13mm;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8mm;align-items:end}.signature{text-align:center}.signature .line{height:13mm;border-bottom:1px solid #c49a3e;margin-bottom:1mm}.signature b{font-size:9pt}.signature span{display:block;font-size:8pt;margin-top:1mm}.qr{text-align:center;font-size:8pt;color:#102e61}.qr img{display:block;width:27mm;height:27mm;object-fit:contain;margin:0 auto 1mm}.qr span{display:block;font-weight:bold}.verify{font-size:8pt;overflow-wrap:anywhere}.verify b{display:block;color:#092e67;font-size:10pt;margin-bottom:2mm}.verify strong{display:block;color:#092e67;margin-top:2mm}.note{position:absolute;bottom:4mm;left:0;right:0;text-align:center;font-size:7pt;color:#46516a}' +
     '@media screen{body{width:100%;height:auto;background:#e8edf5}.sheet{margin:12px auto;box-shadow:0 8px 35px #182d4a33}}@media print{html,body{width:297mm;height:210mm}.sheet{margin:0}}' +
     '</style></head><body><main class="sheet"><div class="frame"></div><div class="inner"></div><span class="corner tl">❧</span><span class="corner tr">❧</span><span class="corner bl">❧</span><span class="corner br">❧</span>' +
     '<header class="header"><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="CarePath logo"><div><b>CarePath</b><span>Training Institute</span><small>Empowering competence,<br>inspiring care, transforming communities.</small></div></div><div class="divider"></div><div class="partner"><small>In Partnership With</small><div class="lead">LEAD<span>ACADEMY</span></div><small>Learn · Empower · Lead</small></div></header>' +
     '<div class="number">Certificate No.<b>' + number + '</b></div><h1 class="title">CERTIFICATE</h1><div class="subtitle">OF COMPLETION</div><p class="intro">This is to certify that</p><div class="student">' + student + '</div><p class="complete">has successfully completed all the requirements of the program</p><h2 class="program">HEALTH CARE ASSISTANT</h2><p class="partnerline">WITH LEAD ACADEMY</p><p class="course">COURSE: ' + course + '</p><p class="recognition">and is hereby awarded this certificate in recognition of their dedication,<br>hard work and commitment to excellence.</p><p class="issued">Date Issued: <b>' + date + '</b></p>' +
-    '<footer class="footer"><div class="signature"><div class="line"></div><b>Authorized Signature</b><span>CarePath Training Institute Ltd</span></div><div class="seal">CAREPATH<br>TRAINING INSTITUTE<br>RWANDA</div><div class="award">EXCELLENCE<br>IN CARE</div><div class="verify"><b>VERIFY THIS CERTIFICATE</b>Visit: ' + verifyUrl + '<strong>Verification Code</strong>' + code + '</div></footer><p class="note">Digitally generated certificate. Verify authenticity using the certificate number and verification code.</p></main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},700)})</script></body></html>'
+    '<footer class="footer"><div class="signature"><div class="line"></div><b>Institute Director</b><span>CarePath Training Institute Ltd</span></div><div class="qr"><img src="' + qrUrl + '" alt="Scan to verify certificate"><span>SCAN TO VERIFY</span>Certificate authenticity</div><div class="verify"><b>VERIFY THIS CERTIFICATE</b>Open: ' + verifyUrl + '<strong>Verification Code</strong>' + code + '</div></footer><p class="note">Digitally generated certificate. The QR code opens the official verification page. An authorized signature and official stamp must be applied by the Institute.</p></main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},1200)})</script></body></html>'
   printWindow.document.open()
   printWindow.document.write(html)
   printWindow.document.close()
