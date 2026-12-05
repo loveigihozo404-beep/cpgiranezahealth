@@ -13,6 +13,10 @@
       "destination": "/api/media/videos/:filename"
     },
     {
+      "source": "/api/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
