@@ -2296,16 +2296,67 @@ function StudentSchedule() {
   )
 }
 
+function createCertificatePdf(info: { student: string; course: string; number: string; code: string; date: string }): Blob {
+  const safe = (value: string) => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ' ').replace(/[\\()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)
+  const rows = [
+    'CAREPATH TRAINING INSTITUTE',
+    'CERTIFICATE OF COMPLETION',
+    'This certificate is proudly presented to',
+    safe(info.student).toUpperCase(),
+    'for successfully completing the training course',
+    safe(info.course),
+    'Awarded by CarePath Training Institute',
+    'Issue date: ' + safe(info.date),
+    'Certificate No: ' + safe(info.number),
+    'Verification code: ' + safe(info.code),
+    'Verify at: https://www.cpgiranezahealth.rw/verify-certificate',
+    'www.cpgiranezahealth.rw'
+  ]
+  const y = [735, 675, 590, 535, 465, 410, 320, 250, 220, 190, 115, 80]
+  const ops = ['q','0.04 0.28 0.36 RG','4 w','28 28 539 786 re S','0.05 0.55 0.60 rg','BT','/F1 24 Tf','1 0 0 1 210 770 Tm','(CP) Tj','ET','0 0 0 rg','BT']
+  rows.forEach((row, i) => {
+    const size = i === 0 ? 16 : i === 1 ? 19 : i === 3 ? 22 : i === 5 ? 17 : 11
+    ops.push('/F1 ' + size + ' Tf','1 0 0 1 65 ' + y[i] + ' Tm','(' + safe(row) + ') Tj')
+  })
+  ops.push('ET','Q')
+  const stream = ops.join('\n')
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream'
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets = [0]
+  objs.forEach((obj, i) => { offsets.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + obj + '\nendobj\n' })
+  const xref = pdf.length
+  pdf += 'xref\n0 6\n0000000000 65535 f \n'
+  for (let i = 1; i <= 5; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n'
+  pdf += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'
+  return new Blob([pdf], { type: 'application/pdf' })
+}
+
 function StudentCertificates() {
   const [items, setItems] = useState<Array<{ id: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState('')
 
-  const downloadCertificate = async (item: { id: string; file_path?: string; file_name?: string }) => {
-    if (!item.file_path) return
+  const downloadCertificate = async (item: { id: string; certificate_number: string; verification_code: string; issue_date: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }) => {
     try {
       setDownloading(item.id)
+      if (!item.file_path) {
+        const profile = await getCurrentProfile()
+        const pdf = createCertificatePdf({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date })
+        const blobUrl = URL.createObjectURL(pdf)
+        const downloadLink = document.createElement('a')
+        downloadLink.href = blobUrl
+        downloadLink.download = (item.certificate_number || 'carepath-certificate') + '.pdf'
+        document.body.appendChild(downloadLink); downloadLink.click(); downloadLink.remove()
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+        return
+      }
       const url = await createPrivateFileUrl('certificates', item.file_path)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -2374,7 +2425,7 @@ function StudentCertificates() {
                 </ul>
                 <div className="student-card-actions">
                   <Link to="/verify-certificate">Verify certificate</Link>
-                  {item.file_path ? <button type="button" className="button button-light" onClick={() => downloadCertificate(item)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Download certificate'}</button> : <span className="student-file-missing">Certificate file is not available yet.</span>}
+                  <button type="button" className="button button-light" onClick={() => downloadCertificate(item)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Download certificate PDF'}</button>
                 </div>
               </article>
             })}
