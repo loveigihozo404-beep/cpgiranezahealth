@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, Link } from 'react-router-dom'
 import {
@@ -1265,7 +1265,7 @@ function AdminCertificates({ toast }: { toast: (m: string, t?: ToastType) => voi
   return (
     <div>
       <div className="admin-page-header">
-        <div><h1>Certificates</h1><p>Issue and manage certificates</p></div>
+        <div><h1>Certificates</h1><p>Review completed enrollments and issue approved certificates</p></div>
         <button className="admin-btn admin-btn-primary" onClick={() => setModal({})}><Plus size={14} /> Issue Certificate</button>
       </div>
       <div className="admin-card">
@@ -1311,6 +1311,7 @@ function AdminCertificates({ toast }: { toast: (m: string, t?: ToastType) => voi
             </div>
             <form onSubmit={save}>
               <div className="admin-modal-body">
+                {!modal.id && <p className="admin-help-text">Only students with a completed enrollment and an active, verified account can receive a certificate. Saving a valid certificate approves it for student download.</p>}
                 <div className="admin-form-grid">
                   <div className="admin-field"><label>Student *</label>
                     <select name="student_id" defaultValue={modal.student_id ?? ''} required>
