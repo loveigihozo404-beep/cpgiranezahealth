@@ -445,9 +445,13 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
     if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:false})); return }
     throw new ApiError(404,'NOT_FOUND','Course material is unavailable.')
   }
-  const config = readR2Config(env)
-  const objectKey = privateObjectKey(file.disk_name)
-  const exists = await r2Fetch(presignHead(config,objectKey),'HEAD')
+  const supabaseBacked=file.disk_name.startsWith('s')
+  const supabaseConfig=supabaseBacked?readSupabaseStorageConfig(env):null
+  const config=supabaseBacked?null:readR2Config(env)
+  const objectKey=supabaseBacked?null:privateObjectKey(file.disk_name)
+  const exists=supabaseConfig
+    ? await fetch(new URL(supabaseObjectPath('course-files',file.path),supabaseConfig.url),{method:'HEAD',headers:supabaseStorageHeaders(supabaseConfig)})
+    : await r2Fetch(presignHead(config!,objectKey!),'HEAD')
   if (exists.status === 404) {
     if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:false})); return }
     throw new ApiError(404,'NOT_FOUND','Course material is unavailable.')
@@ -483,8 +487,11 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
     response.end(JSON.stringify({available:true,restricted:false,name,type:mime,size:Number(file.size),canPreview:mime==='application/pdf'})); return
   }
   const disposition = params.get('download') === '1' || mime !== 'application/pdf' ? 'attachment' : 'inline'
+  const downloadUrl=supabaseConfig
+    ? await createSupabaseSignedDownload(supabaseConfig,'course-files',file.path,name,300)
+    : presignGet(config!,objectKey!,mime,safeDispositionName(name,disposition),300).url
   response.statusCode=307
-  response.setHeader('Location',presignGet(config,objectKey,mime,safeDispositionName(name,disposition),300).url)
+  response.setHeader('Location',downloadUrl)
   response.setHeader('Cache-Control','private, no-store')
   response.setHeader('X-Content-Type-Options','nosniff')
   response.setHeader('Content-Security-Policy',"sandbox; default-src 'none'")
@@ -498,6 +505,21 @@ async function handlePublicMedia(request: StorageRequest,response: ServerRespons
   const bucket = kind==='image'?'site-images':'site-videos'
   const file=await findFile(database,bucket,filename)
   if (!file) throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
+  if(file.disk_name.startsWith('s')) {
+    const config=readSupabaseStorageConfig(env)
+    const publicUrl=new URL(supabaseObjectPath(bucket,filename,true),config.url)
+    const head=await fetch(publicUrl,{method:'HEAD'})
+    if(head.status===404) throw new ApiError(404,'NOT_FOUND','Media is unavailable.')
+    if(!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','Media storage is temporarily unavailable.')
+    response.setHeader('X-Content-Type-Options','nosniff')
+    response.setHeader('Accept-Ranges','bytes')
+    response.setHeader('Cache-Control','public, max-age=60, stale-while-revalidate=30')
+    response.setHeader('Content-Type',file.mime)
+    const contentLength=head.headers.get('content-length')
+    if(contentLength)response.setHeader('Content-Length',contentLength)
+    if((request.method??'GET').toUpperCase()==='HEAD'){response.statusCode=200;response.end();return}
+    response.statusCode=307;response.setHeader('Location',publicUrl.toString());response.end();return
+  }
   if (kind === 'image') {
     const config = readSupabaseStorageConfig(env)
     const publicUrl = new URL(supabaseObjectPath('site-images',filename,true),config.url)
