@@ -1959,41 +1959,68 @@ function StudentProfile() {
 }
 
 function StudentCourses() {
-  const [items, setItems] = useState<Array<{ id: string; status: string; courses?: { title?: string; description?: string; duration?: string; slug?: string; image_url?: string; material_path?: string; material_name?: string; material_type?: string; material_size?: number }[] | { title?: string; description?: string; duration?: string; slug?: string; image_url?: string; material_path?: string; material_name?: string; material_type?: string; material_size?: number }; course_schedules?: { location?: string; trainer?: string; starts_at?: string; ends_at?: string }[] | { location?: string; trainer?: string; starts_at?: string; ends_at?: string } }>>([])
+  type StudentCourseRow = {
+    id: string
+    status: string
+    courses?: { title?: string; description?: string; duration?: string; slug?: string; image_url?: string }[] | { title?: string; description?: string; duration?: string; slug?: string; image_url?: string }
+    course_schedules?: { location?: string; trainer?: string; starts_at?: string; ends_at?: string }[] | { location?: string; trainer?: string; starts_at?: string; ends_at?: string }
+  }
+  const [items, setItems] = useState<StudentCourseRow[]>([])
+  const [materials, setMaterials] = useState<Record<string, CourseMaterialInfo>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState('')
+  const [downloadErrors, setDownloadErrors] = useState<Record<string, string>>({})
 
-  const downloadMaterial = async (itemId: string, path: string, name?: string) => {
+  const downloadMaterial = async (itemId: string, slug: string, name?: string) => {
     try {
       setDownloading(itemId)
-      const url = await createPrivateFileUrl('course-files', path)
+      setDownloadErrors(current => ({ ...current, [itemId]: '' }))
+      const file = await fetchCourseMaterialFile(slug, true)
+      const url = URL.createObjectURL(file)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = name || 'course-material'
-      anchor.target = '_blank'
+      anchor.download = name || `${slug}-course-material`
+      document.body.appendChild(anchor)
       anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (downloadError: unknown) {
-      setError(downloadError instanceof Error ? downloadError.message : 'Course material download failed.')
-    } finally { setDownloading('') }
+      setDownloadErrors(current => ({ ...current, [itemId]: downloadError instanceof Error ? downloadError.message : 'Course material download failed.' }))
+    } finally {
+      setDownloading('')
+    }
   }
 
   useEffect(() => {
     let active = true
     async function load() {
       try {
-        if (!apiClient) throw new Error('The PHP API is unavailable.')
+        if (!apiClient) throw new Error('The application API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        let { data, error: queryError } = await apiClient.from('enrollments').select('id,status,created_at,courses(title,description,duration,slug,image_url,material_path,material_name,material_type,material_size),course_schedules(location,trainer,starts_at,ends_at)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
-        if (queryError?.code === '42703') {
-          const fallback = await apiClient.from('enrollments').select('id,status,created_at,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
-          data = (fallback.data ?? []) as typeof data
-          queryError = fallback.error
-        }
-        if (!active) return
+        const { data, error: queryError } = await apiClient
+          .from('enrollments')
+          .select('id,status,created_at,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)')
+          .eq('student_id', currentProfile.id)
+          .order('created_at', { ascending: false })
         if (queryError) throw queryError
-        setItems(data ?? [])
+        const rows = (data ?? []) as StudentCourseRow[]
+        if (!active) return
+        setItems(rows)
+
+        // Ask the API whether each course file is available to this signed-in learner.
+        // The API enforces publication and APPROVED/COMPLETED enrollment rules.
+        const materialEntries = await Promise.all(rows.map(async item => {
+          const course = firstRelation(item.courses)
+          if (!course?.slug) return [item.id, { available: false }] as const
+          try {
+            return [item.id, await getCourseMaterialInfo(course.slug)] as const
+          } catch {
+            return [item.id, { available: false }] as const
+          }
+        }))
+        if (active) setMaterials(Object.fromEntries(materialEntries))
       } catch (loadError: unknown) {
         setError(loadError instanceof Error ? loadError.message : 'Unable to load your courses.')
       } finally {
@@ -2006,19 +2033,26 @@ function StudentCourses() {
 
   if (loading) return <div className="student-section"><div className="student-panel"><p>Loading your courses…</p></div></div>
   if (error) return <div className="student-section"><div className="student-panel student-error"><p>{error}</p></div></div>
-  if (items.length === 0) return <div className="student-section"><div className="student-panel"><p className="student-empty-state">No courses found for your account yet.</p></div></div>
+  if (items.length === 0) return <div className="student-section"><div className="student-panel"><p className="student-empty-state">No courses found for your account yet. Browse the Courses page to explore available programs.</p><Link className="button button-primary" to="/courses">Browse courses</Link></div></div>
 
   return (
     <div className="student-section">
       <div className="student-panel">
         <div className="student-panel-header">
-          <h3>My courses</h3>
-          <Link to="/dashboard/enrollments">View enrollments</Link>
+          <h3>My courses & learning materials</h3>
+          <Link to="/courses">Browse all courses</Link>
         </div>
         <div className="student-card-grid">
           {items.map(item => {
             const course = firstRelation(item.courses)
             const schedule = firstRelation(item.course_schedules)
+            const material = materials[item.id]
+            const enrollmentApproved = ['APPROVED', 'COMPLETED'].includes(String(item.status || '').toUpperCase())
+            const fileLabel = material?.type?.toLowerCase().includes('pdf') || material?.name?.toLowerCase().endsWith('.pdf')
+              ? 'Download PDF'
+              : material?.type?.toLowerCase().includes('word') || /\\.docx?$/i.test(material?.name || '')
+                ? 'Download Word'
+                : 'Download course file'
             return (
               <article key={item.id} className="student-course-card">
                 <div className="student-course-header">
@@ -2038,8 +2072,11 @@ function StudentCourses() {
                 <div className="student-card-actions">
                   <Link to={course?.slug ? `/courses/${course.slug}` : '/courses'}>View course</Link>
                   <Link to="/dashboard/schedule">View schedule</Link>
-                  {course?.material_path && <button type="button" className="button button-light" onClick={() => downloadMaterial(item.id, course.material_path!, course.material_name)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing…' : 'Download material'}</button>}
+                  {material?.available && course?.slug && <button type="button" className="button button-primary" onClick={() => downloadMaterial(item.id, course.slug!, material.name)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing download…' : fileLabel}</button>}
                 </div>
+                {!material?.available && enrollmentApproved && <p className="student-material-note">Course material has not been uploaded yet. Please check again later.</p>}
+                {!enrollmentApproved && <p className="student-material-note">Downloadable course materials become available after your enrollment is approved.</p>}
+                {downloadErrors[item.id] && <p className="student-error" role="alert">{downloadErrors[item.id]}</p>}
               </article>
             )
           })}
@@ -2048,7 +2085,6 @@ function StudentCourses() {
     </div>
   )
 }
-
 function StudentEnrollments() {
   const [items, setItems] = useState<Array<{ id: string; status: string; created_at: string; updated_at: string; application_note?: string; courses?: { title?: string }[] | { title?: string }; course_schedules?: { location?: string }[] | { location?: string } }>>([])
   const [loading, setLoading] = useState(true)
