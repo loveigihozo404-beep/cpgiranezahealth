@@ -361,8 +361,10 @@ async function handlePrivateFiles(request: StorageRequest, response: ServerRespo
   if (!file) throw new ApiError(404,'FILE_UNAVAILABLE','File is unavailable or access was denied.')
   const write = method !== 'GET' && method !== 'HEAD'
   await assertFileAccess(database,file,user,guestHash(request),write)
-  const config = readR2Config(env)
-  const objectKey = privateObjectKey(file.disk_name)
+  const supabaseBacked=file.disk_name.startsWith('s')
+  const supabaseConfig=supabaseBacked?readSupabaseStorageConfig(env):null
+  const config=supabaseBacked?null:readR2Config(env)
+  const objectKey=supabaseBacked?null:privateObjectKey(file.disk_name)
   if (method === 'GET' || method === 'HEAD') {
     const infoOnly = params.get('info') === '1'
     if (infoOnly) {
@@ -372,7 +374,9 @@ async function handlePrivateFiles(request: StorageRequest, response: ServerRespo
       response.end(JSON.stringify({data:{name:file.original_name,type:file.mime,size:Number(file.size)}}))
       return
     }
-    const head = await r2Fetch(presignHead(config,objectKey),'HEAD')
+    const head=supabaseConfig
+      ? await fetch(new URL(supabaseObjectPath(bucket,path),supabaseConfig.url),{method:'HEAD',headers:supabaseStorageHeaders(supabaseConfig)})
+      : await r2Fetch(presignHead(config!,objectKey!),'HEAD')
     if (head.status === 404) throw new ApiError(404,'FILE_UNAVAILABLE','File is unavailable.')
     if (!head.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','File storage is temporarily unavailable.')
     if(method==='HEAD'){
@@ -386,9 +390,11 @@ async function handlePrivateFiles(request: StorageRequest, response: ServerRespo
       return
     }
     const disposition = safeDispositionName(file.original_name,'attachment')
-    const signed = presignGet(config,objectKey,file.mime,disposition,300)
+    const downloadUrl=supabaseConfig
+      ? await createSupabaseSignedDownload(supabaseConfig,bucket,path,file.original_name,300)
+      : presignGet(config!,objectKey!,file.mime,disposition,300).url
     response.statusCode = 307
-    response.setHeader('Location',signed.url)
+    response.setHeader('Location',downloadUrl)
     response.setHeader('Cache-Control','private, no-store')
     response.setHeader('X-Content-Type-Options','nosniff')
     response.end()
@@ -397,13 +403,23 @@ async function handlePrivateFiles(request: StorageRequest, response: ServerRespo
   if (method !== 'POST' && method !== 'PUT' && method !== 'PATCH' && method !== 'DELETE') throw new ApiError(405,'METHOD_NOT_ALLOWED','Use GET, POST, PUT, PATCH, or DELETE for this file.')
   const action = String(body.action ?? '')
   if (action === 'delete') {
-    const removed = await r2Fetch(presignDelete(config,objectKey),'DELETE')
-    if (!removed.ok && removed.status !== 404) throw new ApiError(503,'STORAGE_UNAVAILABLE','The file could not be removed.')
+    if(supabaseConfig) await deleteSupabaseObject(supabaseConfig,bucket,path)
+    else {
+      const removed = await r2Fetch(presignDelete(config!,objectKey!),'DELETE')
+      if (!removed.ok && removed.status !== 404) throw new ApiError(503,'STORAGE_UNAVAILABLE','The file could not be removed.')
+    }
     await database.query('DELETE FROM private_files WHERE id=$1::numeric',[file.id])
     response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({ok:true})); return
   }
   if (action === 'move') {
     const to = fileIdPath(body.to)
+    if(supabaseConfig) {
+      const moved=await fetch(new URL('/storage/v1/object/move',supabaseConfig.url),{
+        method:'POST',headers:supabaseStorageHeaders(supabaseConfig,{'content-type':'application/json'}),
+        body:JSON.stringify({bucketId:bucket,sourceKey:path,destinationKey:to}),
+      })
+      if(!moved.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','The file could not be moved in storage.')
+    }
     try { await database.query('UPDATE private_files SET path=$1 WHERE id=$2::numeric',[to,file.id]) }
     catch (error) { if ((error as {code?:string}).code === '23505') throw new ApiError(409,'DUPLICATE_FILE_PATH','That file reference is already in use.'); throw error }
     response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({data:{path:to}})); return
