@@ -2009,8 +2009,8 @@ function StudentCourses() {
         if (!active) return
         setItems(rows)
 
-        // Ask the API whether each course file is available to this signed-in learner.
-        // The API enforces publication and APPROVED/COMPLETED enrollment rules.
+        // Ask the API whether each published course file is available to this signed-in student.
+        // Student access does not depend on enrollment approval status.
         const materialEntries = await Promise.all(rows.map(async item => {
           const course = firstRelation(item.courses)
           if (!course?.slug) return [item.id, { available: false }] as const
@@ -2047,7 +2047,6 @@ function StudentCourses() {
             const course = firstRelation(item.courses)
             const schedule = firstRelation(item.course_schedules)
             const material = materials[item.id]
-            const enrollmentApproved = ['APPROVED', 'COMPLETED'].includes(String(item.status || '').toUpperCase())
             const fileLabel = material?.type?.toLowerCase().includes('pdf') || material?.name?.toLowerCase().endsWith('.pdf')
               ? 'Download PDF'
               : material?.type?.toLowerCase().includes('word') || /\\.docx?$/i.test(material?.name || '')
@@ -2074,8 +2073,7 @@ function StudentCourses() {
                   <Link to="/dashboard/schedule">View schedule</Link>
                   {material?.available && course?.slug && <button type="button" className="button button-primary" onClick={() => downloadMaterial(item.id, course.slug!, material.name)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing download…' : fileLabel}</button>}
                 </div>
-                {!material?.available && enrollmentApproved && <p className="student-material-note">Course material has not been uploaded yet. Please check again later.</p>}
-                {!enrollmentApproved && <p className="student-material-note">Downloadable course materials become available after your enrollment is approved.</p>}
+                {!material?.available && <p className="student-material-note">Course material has not been uploaded yet. Please check again later.</p>}
                 {downloadErrors[item.id] && <p className="student-error" role="alert">{downloadErrors[item.id]}</p>}
               </article>
             )
