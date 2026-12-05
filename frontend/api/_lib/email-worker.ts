@@ -44,8 +44,10 @@ function mailConfig(env:WorkerEnvironment):MailConfig {
   const requested=(env.CPGH_EMAIL_PROVIDER?.trim().toLowerCase()??'')
   const provider=requested || (env.RESEND_API_KEY?.trim()?'resend':'brevo')
   if(provider!=='brevo'&&provider!=='resend') throw new ApiError(503,'EMAIL_UNAVAILABLE','The configured email provider is not supported.')
-  const apiKey=(provider==='resend'?env.RESEND_API_KEY:env.CPGH_BREVO_API_KEY)?.trim()??''
-  const rawFrom=(provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)?.trim()??''
+  // Vercel dashboard copy/paste can leave embedded line breaks in secret/config values.
+  // Remove only CR/LF characters; never log or expose either value.
+  const apiKey=((provider==='resend'?env.RESEND_API_KEY:env.CPGH_BREVO_API_KEY)??'').replace(/[\\r\\n]/g,'').trim()
+  const rawFrom=((provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)??'').replace(/[\\r\\n]+/g,' ').trim()
   let from=rawFrom
   let fromName=(env.CPGH_MAIL_FROM_NAME?.trim()??'CP Giraneza Health').replace(/[\\r\\n\\u0000-\\u001f\\u007f]/g,' ').slice(0,100)
   if(provider==='resend'){
