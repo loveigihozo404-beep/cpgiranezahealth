@@ -171,7 +171,7 @@ test('Supabase site image uploads are admin-only, signed server-side, verified, 
     await handleStorageRoute('uploads-images',mockRequest('POST','/api/uploads/images',{authorization:auth},{action:'complete-upload',uploadToken:initialized.uploadToken}),completedResponse as never,database.database,SUPABASE_STORAGE_ENV)
     const completed=JSON.parse(completedResponse.body)
     assert.equal(completedResponse.statusCode,201)
-    assert.equal(completed.url,`/uploads/images/${signedPath}`)
+    assert.equal(completed.url,`/api/media/images/${signedPath}`)
     assert.match(database.calls.map(call=>call.sql).join('\\n'),/INSERT INTO private_files/)
     assert.equal(calls,3)
 
