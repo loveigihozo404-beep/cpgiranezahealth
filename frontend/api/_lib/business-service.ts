@@ -260,7 +260,7 @@ function splitSelection(selectText: string): string[] {
 
 type Relation = 'profiles' | 'courses' | 'course_categories' | 'careers' | 'course_schedules'
 const RELATION_FIELDS: Record<Relation, readonly string[]> = {
-  profiles:['id','name','full_name','email'], courses:['id','title'], course_categories:['id','name','slug'],
+  profiles:['id','name','full_name','email'], courses:['id','title','slug','description','duration','price','image_url','material_path','material_name','material_type','material_size'], course_categories:['id','name','slug'],
   careers:['id','job_title'], course_schedules:['id','location','trainer','starts_at','ends_at'],
 }
 const RELATION_JOIN: Record<string, Partial<Record<Relation,{ table:string; alias:string; on:string }>>> = {
