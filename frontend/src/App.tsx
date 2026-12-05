@@ -185,6 +185,75 @@ function SiteLayout() {
 }
 
 function SectionHeading({ eyebrow, title, text, link, href }: { eyebrow: string; title: string; text: string; link?: string; href?: string }) { return <div className="section-heading"><div><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{text}</p></div>{link && href && <Link className="text-link heading-link" to={href}>{link} <ArrowRight size={16} /></Link>}</div> }
+function createCourseOverviewPdf(course: Course): Blob {
+  const ascii = (value: string) => value.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^\\x20-\\x7E]/g, ' ').replace(/\\s+/g, ' ').trim()
+  const wrap = (value: string, width: number) => {
+    const words = ascii(value).split(' ')
+    const lines: string[] = []
+    let line = ''
+    for (const word of words) {
+      const next = line ? line + ' ' + word : word
+      if (next.length > width && line) { lines.push(line); line = word }
+      else line = next
+    }
+    if (line) lines.push(line)
+    return lines
+  }
+  const lines = [
+    'CAREPATH TRAINING INSTITUTE',
+    'COURSE OVERVIEW',
+    '',
+    'Course: ' + ascii(course.title),
+    'Category: ' + ascii(course.category),
+    'Duration: ' + ascii(course.duration),
+    'Course fee: ' + ascii(course.price),
+    '',
+    'COURSE DESCRIPTION',
+    ...wrap(course.description, 88),
+    '',
+    'ABOUT THIS DOCUMENT',
+    ...wrap('This downloadable document is an overview generated from the course information published by CarePath Training Institute. It contains the course title, category, duration, fee and published description. It is not a complete training manual, clinical protocol, qualification or certificate.', 88),
+    '',
+    'For full lessons, practical activities and official learning materials, contact CarePath Training Institute.',
+    '',
+    'Website: https://www.cpgiranezahealth.rw',
+  ]
+  const pages: string[][] = []
+  for (let i = 0; i < lines.length; i += 48) pages.push(lines.slice(i, i + 48))
+  const objects: string[] = []
+  const pageIds = pages.map((_, i) => 4 + i * 2)
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>'
+  objects[2] = '<< /Type /Pages /Kids [' + pageIds.map(id => id + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>'
+  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  pages.forEach((page, i) => {
+    const pageId = pageIds[i]
+    const contentId = pageId + 1
+    const commands = ['BT', '/F1 10 Tf', '50 790 Td', '14 TL']
+    page.forEach((line, index) => {
+      const safe = ascii(line).replace(/\\\\/g, '\\\\\\\\').replace(/\\(/g, '\\\\(').replace(/\\)/g, '\\\\)')
+      if (index === 0 && i === 0) commands.push('/F1 15 Tf')
+      else if (index === 1 && i === 0) commands.push('/F1 12 Tf')
+      else if (index === 2 && i === 0) commands.push('/F1 10 Tf')
+      commands.push('(' + safe + ') Tj', 'T*')
+    })
+    commands.push('ET')
+    const stream = commands.join('\\n')
+    objects[pageId] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + contentId + ' 0 R >>'
+    objects[contentId] = '<< /Length ' + stream.length + ' >>\\nstream\\n' + stream + '\\nendstream'
+  })
+  let pdf = '%PDF-1.4\\n'
+  const offsets = [0]
+  for (let id = 1; id < objects.length; id++) {
+    offsets[id] = pdf.length
+    pdf += id + ' 0 obj\\n' + objects[id] + '\\nendobj\\n'
+  }
+  const xrefOffset = pdf.length
+  pdf += 'xref\\n0 ' + objects.length + '\\n0000000000 65535 f \\n'
+  for (let id = 1; id < objects.length; id++) pdf += String(offsets[id]).padStart(10, '0') + ' 00000 n \\n'
+  pdf += 'trailer\\n<< /Size ' + objects.length + ' /Root 1 0 R >>\\nstartxref\\n' + xrefOffset + '\\n%%EOF'
+  return new Blob([pdf], { type: 'application/pdf' })
+}
+
 function CourseCard({ course }: { course: Course }) {
   const [material, setMaterial] = useState<CourseMaterialInfo | null>(null)
   const [materialCheckFailed, setMaterialCheckFailed] = useState(false)
@@ -206,15 +275,27 @@ function CourseCard({ course }: { course: Course }) {
     setDownloading(true)
     setDownloadError('')
     try {
-      const file = await fetchCourseMaterialFile(course.slug, true)
-      const url = URL.createObjectURL(file)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = material?.name || `${course.slug}-course-material`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      if (material?.available) {
+        const file = await fetchCourseMaterialFile(course.slug, true)
+        const url = URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = material.name || `${course.slug}-course-material`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      } else {
+        const file = createCourseOverviewPdf(course)
+        const url = URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `${course.slug}-course-overview.pdf`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      }
     } catch (error: unknown) {
       setDownloadError(error instanceof Error ? error.message : 'Course document could not be downloaded. Please try again.')
     } finally {
@@ -222,7 +303,7 @@ function CourseCard({ course }: { course: Course }) {
     }
   }
 
-  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/courses/${course.slug}`}>View program <ArrowRight size={15} /></Link><button type="button" className="button button-primary course-download-button" disabled={downloading || !material?.available} onClick={downloadCourse} title={material?.available ? 'Download this course material' : material?.restricted ? 'Sign in as a student to download this course material' : 'The course material has not been uploaded yet'}><Download size={15} /> {downloading ? 'Preparing...' : material?.available ? 'Download Course' : material?.restricted ? 'Sign in to download' : 'Not uploaded yet'}</button></div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
+  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/courses/${course.slug}`}>View program <ArrowRight size={15} /></Link><button type="button" className="button button-primary course-download-button" disabled={downloading} onClick={downloadCourse} title={material?.available ? 'Download the official course material' : 'Download a PDF overview of this course'}><Download size={15} /> {downloading ? 'Preparing...' : material?.available ? 'Download Course' : 'Download Overview PDF'}</button></div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
 }
 function About() { const about = useSiteContent('content.about', ABOUT_DEFAULTS); return <><InfoPage eyebrow={about.eyebrow} title={about.title} text={about.text} image={about.image || undefined} values={about.values} />{(about.mission || about.vision) && <section className="section"><div className="container"><div className="about-mv-grid">{about.mission && <article className="about-mv-card"><span className="about-mv-icon"><Compass size={24} /></span><h3>Our mission</h3><p>{about.mission}</p></article>}{about.vision && <article className="about-mv-card"><span className="about-mv-icon"><Target size={24} /></span><h3>Our vision</h3><p>{about.vision}</p></article>}</div></div></section>}{about.leadership.length > 0 && <section className="section soft"><div className="container"><div className="section-heading"><div><div className="eyebrow">Leadership &amp; team</div><h2>The people guiding our care.</h2></div></div><div className="leadership-grid">{about.leadership.map((person) => <div className="leadership-card" key={person.name}><span className="leadership-avatar"><UserRound size={22} /></span><strong>{person.name}</strong><small>{person.role}</small></div>)}</div></div></section>}</> }
 function InfoPage({ eyebrow, title, text, image, values }: { eyebrow: string; title: string; text: string; image?: string; values?: Array<{ title: string; text: string }> }) { const valueIcons = [Stethoscope, HeartPulse, Award]; const items = values && values.length ? values : [{ title: 'Practical excellence', text: 'Learning designed around confident decisions, clear communication and safe routines.' }, { title: 'Human at the centre', text: 'Every learner, client and family deserves patience, dignity and respect.' }, { title: 'Visible progress', text: 'Trackable learning pathways that help people keep moving forward.' }]; return <PageIntro eyebrow={eyebrow} title={title} text={text}>{image && <img className="wide-page-image" src={image} alt="Healthcare learning in practice" />}<div className="values-grid">{items.map((value, i) => { const Icon = valueIcons[i % valueIcons.length]; return <div key={value.title}><Icon /><h3>{value.title}</h3><p>{value.text}</p></div> })}</div></PageIntro> }
