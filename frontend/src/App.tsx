@@ -2080,13 +2080,18 @@ function StudentCourses() {
         if (!apiClient) throw new Error('The application API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
-        const { data, error: queryError } = await apiClient
-          .from('enrollments')
-          .select('id,status,created_at,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)')
-          .eq('student_id', currentProfile.id)
-          .order('created_at', { ascending: false })
+        await apiClient.rpc('issue_eligible_certificates')
+        const [{ data, error: queryError }, { data: certificateRows, error: certificateError }] = await Promise.all([
+          apiClient.from('enrollments')
+            .select('id,status,created_at,course_id,courses(title,description,duration,slug,image_url),course_schedules(location,trainer,starts_at,ends_at)')
+            .eq('student_id', currentProfile.id)
+            .order('created_at', { ascending: false }),
+          apiClient.from('certificates').select('course_id').eq('student_id', currentProfile.id),
+        ])
         if (queryError) throw queryError
-        const rows = (data ?? []) as StudentCourseRow[]
+        if (certificateError) throw certificateError
+        const issuedCourseIds = new Set((certificateRows ?? []).map((certificate: { course_id: string }) => String(certificate.course_id)))
+        const rows = ((data ?? []) as (StudentCourseRow & { course_id?: string })[]).filter(item => !issuedCourseIds.has(String(item.course_id)))
         if (!active) return
         setItems(rows)
 
@@ -2361,6 +2366,8 @@ function StudentCertificates() {
         if (!apiClient) throw new Error('The PHP API is unavailable.')
         const currentProfile = await getCurrentProfile()
         if (!currentProfile) throw new Error('Your profile is unavailable.')
+        // Issuance is performed server-side after account verification and schedule end-time checks.
+        await apiClient.rpc('issue_eligible_certificates')
         // Certificate.student_id references the legacy health student record (numeric ID),
         // not the Supabase auth/profile UUID. Resolve the signed-in student by email first.
         const { data: studentRecord, error: studentError } = await apiClient
