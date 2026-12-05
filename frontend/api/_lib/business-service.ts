@@ -107,7 +107,7 @@ export const BUSINESS_COLLECTIONS: ReadonlySet<string> = new Set(Object.keys(COL
 
 const PUBLIC_READ = new Set(['courses','course_categories','course_schedules','news','gallery','careers','homecare_services','site_settings'])
 const OWNER_READ: Record<string, string> = {
-  profiles: 'id', student_profiles: 'user_id', enrollments: 'student_id', certificates: 'student_id',
+  profiles: 'id', health: 'id', student_profiles: 'user_id', enrollments: 'student_id', certificates: 'student_id',
   notifications: 'user_id', admission_applications: 'user_id', admissions: 'user_id', documents: 'user_id',
 }
 const PUBLIC_INSERT = new Set(['contact_messages','partnership_requests','homecare_requests','job_applications','admission_applications'])
