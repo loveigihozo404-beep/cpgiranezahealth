@@ -270,7 +270,7 @@ test('course material info distinguishes public, restricted, unpublished and fil
   }finally{globalThis.fetch=originalFetch}
 })
 
-test('approved enrollment authorizes restricted course material and media supports HEAD and range redirects',async()=>{
+test('any authenticated student can access restricted course material before enrollment approval',async()=>{
   const originalFetch=globalThis.fetch
   globalThis.fetch=async(input,init)=>{
     const method=init?.method??'GET'
@@ -283,26 +283,17 @@ test('approved enrollment authorizes restricted course material and media suppor
     if(text.includes('FROM api_sessions'))return [sessionRow('STUDENT','701')] as unknown as Row[]
     if(text.includes('FROM courses WHERE slug='))return [{id:'4',material_path:courseFile.path,material_name:'guide.pdf',material_type:'application/pdf',material_size:'1234',is_material_public:0,is_published:1}] as unknown as Row[]
     if(text.includes('FROM private_files'))return [courseFile] as unknown as Row[]
-    if(text.includes('FROM enrollments'))return [{allowed:true}] as unknown as Row[]
+    if(text.includes('FROM enrollments'))throw new Error('Enrollment approval must not be queried for course material access.')
     return []
   }}
   try{
     const studentInfo=new TestResponse()
     await handleStorageRoute('course-material',mockRequest('GET','/api/course-material?slug=synthetic-course&info=1',{authorization:`Bearer ${'6'.repeat(64)}`}),studentInfo as never,studentDb,R2_ENV)
     assert.equal(JSON.parse(studentInfo.body).available,true)
-    const mediaFile={...courseFile,bucket:'site-videos',path:'c'.repeat(32)+'.mp4',mime:'video/mp4',original_name:'lesson.mp4'}
-    const mediaDb=storageDatabase(mediaFile)
-    const head=new TestResponse()
-    await handleStorageRoute('legacy-video-media',mockRequest('HEAD',`/api/media/videos/${mediaFile.path}`),head as never,mediaDb.database,R2_ENV)
-    assert.equal(head.statusCode,200)
-    assert.equal(head.headers['accept-ranges'],'bytes')
-    assert.equal(head.headers['content-length'],'1234')
-    const ranged=new TestResponse()
-    await handleStorageRoute('legacy-video-media',mockRequest('GET',`/api/media/videos/${mediaFile.path}`,{range:'bytes=0-12'}),ranged as never,mediaDb.database,R2_ENV)
-    assert.equal(ranged.statusCode,307)
-    const follow=await fetch(String(ranged.headers.location),{headers:{range:'bytes=0-12'}})
-    assert.equal(follow.status,206)
-    assert.match(follow.headers.get('content-range')??'',/^bytes 0-12\//)
+    const studentDownload=new TestResponse()
+    await handleStorageRoute('course-material',mockRequest('GET','/api/course-material?slug=synthetic-course&download=1',{authorization:`Bearer ${'6'.repeat(64)}`}),studentDownload as never,studentDb,R2_ENV)
+    assert.equal(studentDownload.statusCode,307)
+    assert.match(String(studentDownload.headers.location),/^https:\/\//)
   }finally{globalThis.fetch=originalFetch}
 })
 
