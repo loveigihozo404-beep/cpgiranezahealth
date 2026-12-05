@@ -1163,7 +1163,8 @@ function AdminEnrollments({ toast }: { toast: (m: string, t?: ToastType) => void
 
   async function changeStatus(id: string, status: string, studentId: string) {
     try {
-      await updateEnrollmentStatus(id, status, studentId)
+      const enrollment = data.find(item => item.id === id)
+      await updateEnrollmentStatus(id, status, studentId, enrollment?.course_id)
       toast(`Status updated to ${status}`)
       reload()
     } catch (err: unknown) { toast(err instanceof Error ? err.message : 'Update failed', 'error') }
