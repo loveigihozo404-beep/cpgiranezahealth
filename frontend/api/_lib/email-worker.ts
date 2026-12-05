@@ -46,21 +46,21 @@ function mailConfig(env:WorkerEnvironment):MailConfig {
   if(provider!=='brevo'&&provider!=='resend') throw new ApiError(503,'EMAIL_UNAVAILABLE','The configured email provider is not supported.')
   // Vercel dashboard copy/paste can leave embedded line breaks in secret/config values.
   // Remove only CR/LF characters; never log or expose either value.
-  const apiKey=((provider==='resend'?env.RESEND_API_KEY:env.CPGH_BREVO_API_KEY)??'').replace(/[\\r\\n]/g,'').trim()
-  const rawFrom=((provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)??'').replace(/[\\r\\n]+/g,' ').trim()
+  const apiKey=((provider==='resend'?env.RESEND_API_KEY:env.CPGH_BREVO_API_KEY)??'').replace(/[\r\n]/g,'').trim()
+  const rawFrom=((provider==='resend'?env.RESEND_FROM:env.CPGH_MAIL_FROM)??'').replace(/[\r\n]+/g,' ').trim()
   let from=rawFrom
   let fromName=(env.CPGH_MAIL_FROM_NAME?.trim()??'CP Giraneza Health').replace(/[\\r\\n\\u0000-\\u001f\\u007f]/g,' ').slice(0,100)
   if(provider==='resend'){
-    const formatted=/^([^<>\\r\\n]{1,100})\\s*<([^<>\\s]+@[^<>\\s]+)>$/.exec(rawFrom)
+    const formatted=/^([^<>\r\n]{1,100})\s*<([^<>\s]+@[^<>\s]+)>$/.exec(rawFrom)
     if(formatted){fromName=formatted[1].trim()||fromName;from=formatted[2].trim()}
   }
   const invalidReasons = {
     apiKeyMissing: apiKey.length === 0,
     apiKeyLengthInvalid: apiKey.length > 0 && (apiKey.length < 20 || apiKey.length > 512),
-    apiKeyHasNewline: /[\\r\\n]/.test(apiKey),
+    apiKeyHasNewline: /[\r\n]/.test(apiKey),
     senderMissing: from.length === 0,
-    senderEmailInvalid: from.length > 0 && !/^\\S+@\\S+\\.\\S+$/.test(from),
-    senderHasNewline: /[\\r\\n]/.test(from),
+    senderEmailInvalid: from.length > 0 && !/^\S+@\S+\.\S+$/.test(from),
+    senderHasNewline: /[\r\n]/.test(from),
   }
   if (Object.values(invalidReasons).some(Boolean)) {
     // Safe diagnostics only: never log API keys, sender addresses, or secret values.
