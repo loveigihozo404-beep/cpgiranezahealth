@@ -1100,11 +1100,10 @@ export async function handleRpcRoute(name:string,request:RequestLike,database:Da
          'VC-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,12)),
          current_date,'VALID'
        FROM enrollments e
-       JOIN course_schedules cs ON cs.id=e.schedule_id AND cs.course_id=e.course_id
+       LEFT JOIN course_schedules cs ON cs.id=e.schedule_id AND cs.course_id=e.course_id
        WHERE e.student_id=$1::numeric
-         AND upper(COALESCE(e.status,'')) NOT IN ('CANCELLED','CANCELED','REJECTED','WITHDRAWN')
-         AND e.schedule_id IS NOT NULL
-         AND cs.ends_at <= now()
+         AND upper(COALESCE(e.status,''))='COMPLETED'
+         AND (e.schedule_id IS NULL OR cs.ends_at <= now())
          AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.student_id=e.student_id AND c.course_id=e.course_id)
        ON CONFLICT (student_id,course_id) DO NOTHING
        RETURNING id::text AS id,student_id::text AS student_id,course_id::text AS course_id,certificate_number,verification_code,issue_date,status`,
