@@ -242,3 +242,10 @@
 [data-theme="light"] .auth-card.auth-register-card .auth-country-code{color:#0b6f7b}
 [data-theme="light"] .auth-card.auth-register-card .auth-country-option.selected .auth-country-code{color:#075866}
 [data-theme="dark"] .theme-toggle:hover{border-color:var(--cyan);color:#ffe4a3}
+
+/* Leadership & team portraits */
+.leadership-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;overflow:hidden}
+.leadership-photo{display:block;width:104px;height:104px;flex:0 0 104px;object-fit:cover;object-position:center;border-radius:50%;border:2px solid rgba(20,184,197,.45);background:#0d3341}
+.leadership-card strong{display:block;max-width:100%;overflow-wrap:anywhere}
+.leadership-card small{display:block}
+@media(max-width:600px){.leadership-photo{width:88px;height:88px;flex-basis:88px}}
