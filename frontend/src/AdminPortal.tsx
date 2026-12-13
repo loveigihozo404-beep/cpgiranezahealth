@@ -2194,10 +2194,10 @@ export default function Admin() {
         <div className="admin-sidebar-brand">
           <Link to="/" className="brand" style={{ color: '#fff', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
             {brand.logoUrl
-              ? <img src={brand.logoUrl} alt="CarePath Training Institute" style={{ height: 34, maxWidth: 120, objectFit: 'contain' }} />
+              ? <img src={brand.logoUrl} alt="International Health Academy" style={{ height: 34, maxWidth: 120, objectFit: 'contain' }} />
               : <span className="brand-mark"><HeartPulse size={18} /></span>}
             <span style={{ display: 'flex', flexDirection: 'column', fontSize: 13 }}>
-              CarePath Training Institute
+              International Health Academy
             </span>
           </Link>
         </div>
