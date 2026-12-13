@@ -31,7 +31,7 @@ export type AboutContent = {
   mission: string
   vision: string
   values: Array<{ title: string; text: string }>
-  leadership: Array<{ name: string; role: string }>
+  leadership: Array<{ name: string; role: string; image?: string }>
 }
 
 export type HomeCareContent = {

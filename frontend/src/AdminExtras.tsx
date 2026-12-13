@@ -609,14 +609,28 @@ function AboutEditor({ value, patch }: { value: Record<string, unknown>; patch: 
         blank={{ title: '', text: '' }}
         addLabel="Add value"
       />
-      <Rows
-        label="Leadership / team"
-        rows={v.leadership}
-        onChange={rows => patch({ leadership: rows })}
-        fields={[{ key: 'name', label: 'Name' }, { key: 'role', label: 'Role' }]}
-        blank={{ name: '', role: '' }}
-        addLabel="Add person"
-      />
+      <div className="admin-field-full" style={{ marginTop: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+          <label style={{ fontSize: 11, fontWeight: 700, color: '#5a7a86', textTransform: 'uppercase', letterSpacing: '.8px' }}>Leadership / team</label>
+          <button type="button" className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => patch({ leadership: [...v.leadership, { name: '', role: '', image: '' }] })}><Plus size={12} /> Add person</button>
+        </div>
+        <p style={{ color: '#5a7a86', fontSize: 12, margin: '0 0 12px' }}>Add each leader, teacher or team member. Upload a portrait photo to show it on the public About Us page.</p>
+        <div style={{ display: 'grid', gap: 12 }}>
+          {v.leadership.map((person, index) => (
+            <div key={index} style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)', borderRadius: 10, padding: 12 }}>
+              <div className="admin-form-grid">
+                <Field label="Full name" value={person.name ?? ''} onChange={name => patch({ leadership: v.leadership.map((item, i) => i === index ? { ...item, name } : item) })} />
+                <Field label="Position / role" value={person.role ?? ''} onChange={role => patch({ leadership: v.leadership.map((item, i) => i === index ? { ...item, role } : item) })} />
+                <SiteImagePicker label={`Photo of ${person.name || 'team member'}`} value={person.image ?? ''} onChange={image => patch({ leadership: v.leadership.map((item, i) => i === index ? { ...item, image } : item) })} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                <button type="button" className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => patch({ leadership: v.leadership.filter((_, i) => i !== index) })}><Trash2 size={11} /> Remove person</button>
+              </div>
+            </div>
+          ))}
+          {v.leadership.length === 0 && <p style={{ color: '#5a7a86', fontSize: 12, margin: 0 }}>No team members yet — add the first person above.</p>}
+        </div>
+      </div>
     </div>
   )
 }
