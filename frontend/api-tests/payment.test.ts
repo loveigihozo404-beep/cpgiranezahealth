@@ -29,7 +29,7 @@ test('Rwanda mobile numbers map to the correct MTN or Airtel network', () => {
   assert.throws(() => normalizeRwandaPhone('0751234567'))
 })
 
-test('GetPaid payment and webhook routes are registered with narrow methods', () => {
+test('GetPaid payment routes are registered with narrow methods', () => {
   assert.deepEqual(resolveRoute('/payments/create')?.methods, ['POST'])
   assert.deepEqual(resolveRoute('/payments/status')?.methods, ['GET'])
 })
