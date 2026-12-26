@@ -93,7 +93,11 @@ export async function handlePaymentCreate(
   if (!enrollment || ![true, 1, '1', 't'].includes(enrollment.is_published as never)) {
     throw new ApiError(404, 'ENROLLMENT_NOT_FOUND', 'This course enrollment is unavailable.')
   }
-  if (['CANCELLED', 'REJECTED', 'WITHDRAWN'].includes(String(enrollment.status).toUpperCase())) {
+  const enrollmentStatus = String(enrollment.status).toUpperCase()
+  if (enrollmentStatus === 'WAITLISTED') {
+    throw new ApiError(409, 'COURSE_WAITLISTED', 'This course is currently full. Wait until a place is confirmed before paying.')
+  }
+  if (!['PENDING', 'APPROVED'].includes(enrollmentStatus)) {
     throw new ApiError(409, 'ENROLLMENT_CLOSED', 'This enrollment is no longer available for payment.')
   }
   const amount = Number(enrollment.price)
