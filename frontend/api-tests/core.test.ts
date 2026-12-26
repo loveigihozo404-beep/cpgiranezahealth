@@ -840,7 +840,7 @@ test('student reads are scoped to the authenticated owner and admin collections 
   assert.equal(health.response.statusCode, 200)
   assert.match(healthDb.calls[1].text, /t."id" = \$2/)
   assert.deepEqual(healthDb.calls[1].params, ['synthetic.student@example.rw', '701'])
-  const otherHealthDb = scriptedDatabase([[syntheticAuthRow()]])
+  const otherHealthDb = scriptedDatabase([[syntheticAuthRow()], []])
   const otherHealth = await request('/api/db/health', {
     method: 'POST', headers: { authorization: `Bearer ${token}` }, getDatabase: () => otherHealthDb.database,
     body: { op: 'select', select: 'id', filters: [{ field: 'id', op: 'eq', value: '999' }] },
