@@ -43,6 +43,9 @@ export function resolveRoute(path: string): RouteDefinition | null {
   if (path === '/uploads/images') return { name: 'uploads-images', methods: ['POST'], implemented: true, legacyPath: '/api/uploads/images' }
   if (path === '/uploads/videos') return { name: 'uploads-videos', methods: ['POST'], implemented: true, legacyPath: '/api/uploads/videos' }
   if (path === '/cron/email') return { name: 'email-worker', methods: ['GET', 'POST'], implemented: true, legacyPath: '/api/cron/email' }
+  if (path === '/payments/create') return { name: 'payment-create', methods: ['POST'], implemented: true, legacyPath: '/api/payments/create' }
+  if (path === '/payments/status') return { name: 'payment-status', methods: ['GET'], implemented: true, legacyPath: '/api/payments/status' }
+  if (path === '/webhooks/getpaid') return { name: 'getpaid-webhook', methods: ['POST'], implemented: true, legacyPath: '/api/webhooks/getpaid' }
   if (/^\/media\/(?:images|videos)\/[a-f0-9]{32}\.(?:jpg|png|webp|gif|mp4|webm|ogv)$/i.test(path)) {
     const isVideo = path.startsWith('/media/videos/')
     return { name: isVideo ? 'legacy-video-media' : 'legacy-image-media', methods: ['GET', 'HEAD'], implemented: true, legacyPath: isVideo ? '/uploads/videos/:filename' : '/uploads/images/:filename' }
