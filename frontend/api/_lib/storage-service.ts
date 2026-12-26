@@ -460,12 +460,33 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
   const user = await optionalUser(request,database)
   const isPublic = publicFlag(course.is_material_public)
   if (!isPublic) {
-    // Private course materials are available to every authenticated student.
-    // Enrollment approval is an administrative workflow and must not block learning access.
-    const allowed = user?.role === 'ADMIN' || user?.role === 'STUDENT'
-    if (!allowed) {
+    const isAdmin = user?.role === 'ADMIN'
+    const isStudent = user?.role === 'STUDENT'
+    if (!isAdmin && !isStudent) {
       if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:true})); return }
       throw new ApiError(user ? 403 : 401,'FORBIDDEN','Sign in with a student account to access course materials.')
+    }
+    // Opt-in guard: keep disabled until migration 0003 is installed on a verified,
+    // isolated Preview database and the payment sandbox has passed end-to-end tests.
+    if (!isAdmin && env.CPGH_ENFORCE_PAID_COURSE_ACCESS === 'true') {
+      const accessRows = await database.query<{allowed:boolean}>(
+        `SELECT EXISTS (
+          SELECT 1
+          FROM course_payments p
+          INNER JOIN enrollments e
+            ON e.id = p.enrollment_id
+           AND e.student_id = p.student_id
+           AND e.course_id = p.course_id
+          WHERE p.student_id = $1::numeric
+            AND p.course_id = $2::numeric
+            AND p.status = 'SUCCESS'
+        ) AS allowed`,
+        [user!.id, course.id],
+      )
+      if (!accessRows[0]?.allowed) {
+        if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:true,requiresPayment:true})); return }
+        throw new ApiError(403,'PAYMENT_REQUIRED','Complete payment for this course to access its learning materials.')
+      }
     }
   }
   const name = safeObjectName(course.material_name || file.original_name,'course-material')
