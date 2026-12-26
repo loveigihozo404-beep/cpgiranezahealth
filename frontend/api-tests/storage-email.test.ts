@@ -414,3 +414,37 @@ test('QStash worker fails closed when either signing key is missing',async()=>{
   )
   assert.equal(queries,0)
 })
+
+
+test('paid course access requires a verified successful payment and a usable enrollment',async()=>{
+  const originalFetch=globalThis.fetch
+  globalThis.fetch=async()=>new Response(null,{status:200,headers:{'content-length':'1234','content-type':'application/pdf'}})
+  const courseFile={id:'4',bucket:'course-files',path:'a'.repeat(48)+'.pdf',disk_name:'b'.repeat(64),owner_id:null,guest_hash:null,original_name:'guide.pdf',mime:'application/pdf',size:'1234'}
+  const token='6'.repeat(64)
+  const makeDatabase=(paid:boolean)=>{
+    const calls:string[]=[]
+    const database:Database={async query<Row extends QueryRow=QueryRow>(text:string):Promise<Row[]>{
+      calls.push(text)
+      if(text.includes('FROM api_sessions'))return [sessionRow('STUDENT','701')] as unknown as Row[]
+      if(text.includes('FROM courses WHERE slug='))return [{id:'4',material_path:courseFile.path,material_name:'guide.pdf',material_type:'application/pdf',material_size:'1234',is_material_public:0,is_published:1}] as unknown as Row[]
+      if(text.includes('FROM private_files'))return [courseFile] as unknown as Row[]
+      if(text.includes('FROM course_payments p'))return [{allowed:paid}] as unknown as Row[]
+      return []
+    }}
+    return {database,calls}
+  }
+  try{
+    const unpaid=makeDatabase(false)
+    const denied=new TestResponse()
+    await handleStorageRoute('course-material',mockRequest('GET','/api/course-material?slug=synthetic-course&info=1',{authorization:`Bearer ${token}`}),denied as never,unpaid.database,{...R2_ENV,CPGH_ENFORCE_PAID_COURSE_ACCESS:'true'})
+    assert.deepEqual(JSON.parse(denied.body),{available:false,restricted:true,requiresPayment:true})
+    const accessSql=unpaid.calls.find(sql=>sql.includes('FROM course_payments p'))??''
+    assert.match(accessSql,/p\.verified_at IS NOT NULL/)
+    assert.match(accessSql,/NOT IN \('CANCELLED','REJECTED','WITHDRAWN'\)/)
+
+    const paid=makeDatabase(true)
+    const allowed=new TestResponse()
+    await handleStorageRoute('course-material',mockRequest('GET','/api/course-material?slug=synthetic-course&info=1',{authorization:`Bearer ${token}`}),allowed as never,paid.database,{...R2_ENV,CPGH_ENFORCE_PAID_COURSE_ACCESS:'true'})
+    assert.equal(JSON.parse(allowed.body).available,true)
+  }finally{globalThis.fetch=originalFetch}
+})
