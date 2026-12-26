@@ -81,6 +81,11 @@ Deno.serve(async request => {
   const payment = data.object && typeof data.object === "object" ? data.object as Record<string, unknown> : {}
   const metadata = payment.metadata && typeof payment.metadata === "object" ? payment.metadata as Record<string, unknown> : {}
   const paymentId = typeof metadata.coursePaymentId === "string" ? metadata.coursePaymentId : ""
+  // GetPaid's dashboard "Send test event" uses a synthetic payment with no CarePath metadata.
+  // Acknowledge that signed diagnostic event without ever granting course access.
+  if (!paymentId && data.test === true) {
+    return json(200, { received: true, ignored: true, reason: "dashboard_test_event_without_course_payment_reference" })
+  }
   const providerId = typeof payment.id === "string" ? payment.id : ""
   const amount = Number(payment.amount)
   const status = typeof payment.status === "string" ? payment.status.toLowerCase() : ""
