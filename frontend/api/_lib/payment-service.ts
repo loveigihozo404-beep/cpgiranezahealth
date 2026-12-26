@@ -97,8 +97,8 @@ export async function handlePaymentCreate(
     throw new ApiError(409, 'ENROLLMENT_CLOSED', 'This enrollment is no longer available for payment.')
   }
   const amount = Number(enrollment.price)
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new ApiError(422, 'COURSE_NOT_PAYABLE', 'This course does not have a valid paid-course price.')
+  if (!Number.isSafeInteger(amount) || amount < 100 || amount > 10_000_000) {
+    throw new ApiError(422, 'COURSE_NOT_PAYABLE', 'The course price must be between 100 and 10,000,000 RWF for GetPaid mobile money.')
   }
   const secret = getPaidSecret(env)
 
