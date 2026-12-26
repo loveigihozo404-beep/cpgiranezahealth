@@ -1768,7 +1768,7 @@ function StudentOverview() {
 
 function RegistrationPanel() {
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [courses, setCourses] = useState<Array<{ id: string; title: string; description: string; duration: string; slug: string }>>([])
+  const [courses, setCourses] = useState<Array<{ id: string; title: string; description: string; duration: string; slug: string; price: number | string }>>([])
   const [schedules, setSchedules] = useState<Array<{ id: string; course_id: string; starts_at: string; ends_at: string; location?: string; trainer?: string; status?: string; available_seats?: number }>>([])
   const [selectedCourseId, setSelectedCourseId] = useState('')
   const [enrollments, setEnrollments] = useState<Array<{ id: string; status: string; created_at: string; courses?: { title?: string }[] | { title?: string } }>>([])
@@ -1784,7 +1784,7 @@ function RegistrationPanel() {
     setProfile(currentProfile)
 
     const [coursesResult, schedulesResult, enrollmentsResult] = await Promise.all([
-      apiClient.from('courses').select('id,title,description,duration,slug').eq('is_published', true).order('created_at', { ascending: false }),
+      apiClient.from('courses').select('id,title,description,duration,slug,price').eq('is_published', true).order('created_at', { ascending: false }),
       apiClient.from('course_schedules').select('id,course_id,starts_at,ends_at,location,trainer,status,available_seats').order('starts_at', { ascending: true }),
       apiClient.from('enrollments').select('id,status,created_at,courses(title)').eq('student_id', currentProfile.id).order('created_at', { ascending: false })
     ])
@@ -1835,9 +1835,14 @@ function RegistrationPanel() {
       setError('')
       setSuccess('')
 
-      const { data: existing, error: existingError } = await apiClient.from('enrollments').select('id').eq('student_id', profile.id).eq('course_id', courseId).in('status', ['PENDING', 'APPROVED', 'WAITLISTED']).maybeSingle()
+      const selectedCourse = courses.find(course => String(course.id) === courseId)
+      if (!selectedCourse) throw new Error('Choose an available course.')
+      const coursePrice = Number(selectedCourse.price ?? 0)
+      if (!Number.isSafeInteger(coursePrice) || coursePrice < 0) throw new Error('This course has an invalid price. Please contact the institute.')
+
+      const { data: existing, error: existingError } = await apiClient.from('enrollments').select('id,status').eq('student_id', profile.id).eq('course_id', courseId).in('status', ['PENDING', 'APPROVED', 'WAITLISTED']).maybeSingle()
       if (existingError) throw existingError
-      if (existing) {
+      if (existing && coursePrice <= 0) {
         setError('You already have an active registration for this course.')
         return
       }
@@ -1845,21 +1850,48 @@ function RegistrationPanel() {
       const { error: profileError } = await apiClient.from('profiles').update({ phone, updated_at: new Date().toISOString() }).eq('id', profile.id)
       if (profileError) throw profileError
 
-      // The API assigns the initial PENDING status server-side.
-      // Students must not submit or override workflow status themselves.
-      const { error: enrollmentError } = await apiClient.from('enrollments').insert({
-        student_id: profile.id,
-        course_id: courseId,
-        schedule_id: scheduleId,
-        application_note: `Location: ${location}\n\nRegistration details: ${note}`
-      })
+      let enrollmentId = existing?.id ? String(existing.id) : ''
+      if (!enrollmentId) {
+        // The API assigns the initial PENDING status server-side.
+        // Students must not submit or override workflow status themselves.
+        const { data: createdEnrollment, error: enrollmentError } = await apiClient.from('enrollments').insert({
+          student_id: profile.id,
+          course_id: courseId,
+          schedule_id: scheduleId,
+          application_note: `Location: ${location}\n\nRegistration details: ${note}`
+        }).select('id').single()
+        if (enrollmentError) throw enrollmentError
+        enrollmentId = String(createdEnrollment?.id ?? '')
+        if (!enrollmentId) throw new Error('The enrollment could not be confirmed.')
+      }
 
-      if (enrollmentError) throw enrollmentError
+      if (coursePrice > 0) {
+        const { data: sessionData, error: sessionError } = await apiClient.auth.getSession()
+        if (sessionError || !sessionData?.session?.access_token) throw new Error('Your session expired. Sign in again before paying.')
+        const paymentResponse = await fetch('/api/payments/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData.session.access_token}`,
+            'Idempotency-Key': `carepath-enrollment-${enrollmentId}-${crypto.randomUUID()}`,
+          },
+          body: JSON.stringify({ enrollment_id: enrollmentId, phone }),
+        })
+        let paymentResult: { error?: string; data?: { status?: string; amount?: number; reference?: string | null }; message?: string } = {}
+        try { paymentResult = await paymentResponse.json() as typeof paymentResult } catch { /* handled by the status check below */ }
+        if (!paymentResponse.ok) throw new Error(paymentResult.error || 'GetPaid could not start the payment. Please try again.')
+        if (paymentResult.data?.status === 'SUCCESS') {
+          setSuccess(`Payment for ${selectedCourse.title} is already confirmed. Your course access is being updated.`)
+        } else {
+          setSuccess(`Payment request for ${selectedCourse.title} (${coursePrice.toLocaleString()} RWF) has been sent to ${phone}. Approve the prompt on your phone. Access opens automatically after GetPaid confirms payment.`)
+        }
+      } else {
+        setSuccess('Registration submitted successfully. The admin team will review your application.')
+      }
 
       await fetchData()
       form.reset()
       setSelectedCourseId('')
-      setSuccess('Registration submitted successfully. The admin team will review your application.')
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to submit your course registration.')
     } finally {
@@ -1888,7 +1920,7 @@ function RegistrationPanel() {
               <span>Course</span>
               <select name="course_id" value={selectedCourseId} onChange={event => setSelectedCourseId(event.target.value)} required>
                 <option value="" disabled>Select a course</option>
-                {courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
+                {courses.map(course => <option key={course.id} value={course.id}>{course.title} — {Number(course.price ?? 0).toLocaleString()} RWF</option>)}
               </select>
             </label>
             <label>
@@ -1910,7 +1942,7 @@ function RegistrationPanel() {
           </div>
           {error && <div className="student-alert error">{error}</div>}
           {success && <div className="student-alert success">{success}</div>}
-          <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit enrollment'}</button>
+          <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? 'Processing…' : (Number(courses.find(course => String(course.id) === selectedCourseId)?.price ?? 0) > 0 ? 'Continue to payment' : 'Submit enrollment')}</button>
         </form>
       )}
 
