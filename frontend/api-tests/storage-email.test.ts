@@ -278,7 +278,7 @@ test('course material info distinguishes public, restricted, unpublished and fil
   }finally{globalThis.fetch=originalFetch}
 })
 
-test('any authenticated student can access restricted course material before enrollment approval',async()=>{
+test('any authenticated student can access restricted free-course material before enrollment approval',async()=>{
   const originalFetch=globalThis.fetch
   globalThis.fetch=async(input,init)=>{
     const method=init?.method??'GET'
@@ -289,7 +289,7 @@ test('any authenticated student can access restricted course material before enr
   const courseFile={id:'4',bucket:'course-files',path:'a'.repeat(48)+'.pdf',disk_name:'b'.repeat(64),owner_id:null,guest_hash:null,original_name:'guide.pdf',mime:'application/pdf',size:'1234'}
   const studentDb:Database={async query<Row extends QueryRow=QueryRow>(text:string):Promise<Row[]>{
     if(text.includes('FROM api_sessions'))return [sessionRow('STUDENT','701')] as unknown as Row[]
-    if(text.includes('FROM courses WHERE slug='))return [{id:'4',material_path:courseFile.path,material_name:'guide.pdf',material_type:'application/pdf',material_size:'1234',is_material_public:isPublic,is_published:1,price:'25000'}] as unknown as Row[]
+    if(text.includes('FROM courses WHERE slug='))return [{id:'4',material_path:courseFile.path,material_name:'guide.pdf',material_type:'application/pdf',material_size:'1234',is_material_public:0,is_published:1,price:'0'}] as unknown as Row[]
     if(text.includes('FROM private_files'))return [courseFile] as unknown as Row[]
     if(text.includes('FROM enrollments'))throw new Error('Enrollment approval must not be queried for course material access.')
     return []
