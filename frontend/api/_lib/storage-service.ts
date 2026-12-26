@@ -464,7 +464,7 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
     const isAdmin = user?.role === 'ADMIN'
     const isStudent = user?.role === 'STUDENT'
     if (!isAdmin && !isStudent) {
-      if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:true,requiresPayment:isPaidCourse})); return }
+      if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify(isPaidCourse ? {available:false,restricted:true,requiresPayment:true} : {available:false,restricted:true})); return }
       throw new ApiError(user ? 403 : 401,'FORBIDDEN','Sign in with a student account to access course materials.')
     }
     // Enable only after the isolated Preview payment flow has passed end-to-end tests.
