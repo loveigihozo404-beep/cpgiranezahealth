@@ -1,0 +1,41 @@
+name: CarePath Preview checks
+
+on:
+  push:
+    branches:
+      - fix/carepath-international-health-academy-name
+      - feature/carepath-learning-payments-certificates
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carepath-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck frontend, API and API tests
+        run: npm run typecheck
+      - name: Run API regression tests
+        run: npm run test:api
+      - name: Verify existing database schema
+        run: npm run verify:schema
