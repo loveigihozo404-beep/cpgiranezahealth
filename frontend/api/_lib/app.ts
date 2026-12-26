@@ -8,8 +8,9 @@ import { handleAuthRoute } from './auth-service.ts'
 import { handleDatabaseRoute, handleRpcRoute } from './business-service.ts'
 import { handleStorageRoute } from './storage-service.ts'
 import { handleEmailWorkerRoute } from './email-worker.ts'
+import { handleGetPaidWebhook, handlePaymentCreate, handlePaymentStatus } from './payment-service.ts'
 
-export type ApiRequest = IncomingMessage & { body?: unknown; ip?: string }
+export type ApiRequest = IncomingMessage & { body?: unknown; rawBody?: Buffer | string; ip?: string }
 export type ApiResponse = ServerResponse
 
 export interface ApiDependencies {
@@ -30,6 +31,33 @@ function sendJson(response: ApiResponse, status: number, body: Record<string, un
 
 function isAllowedOrigin(origin: string | undefined, allowedOrigins: ReadonlySet<string>): boolean {
   return !origin || allowedOrigins.has(origin)
+}
+
+async function ensureRequestBody(request: ApiRequest): Promise<void> {
+  if (request.body !== undefined || !['POST', 'PUT', 'PATCH'].includes((request.method ?? '').toUpperCase())) return
+  const stream = request as IncomingMessage & AsyncIterable<Buffer | Uint8Array | string>
+  if (typeof stream[Symbol.asyncIterator] !== 'function') return
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of stream) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    size += buffer.length
+    if (size > 1_048_576) throw new ApiError(413, 'REQUEST_TOO_LARGE', 'The request body is too large.')
+    chunks.push(buffer)
+  }
+  const rawBody = Buffer.concat(chunks)
+  request.rawBody = rawBody
+  if (!rawBody.length) return
+  const contentType = String(request.headers['content-type'] ?? '').toLowerCase()
+  if (contentType.includes('application/json')) {
+    try {
+      request.body = JSON.parse(rawBody.toString('utf8')) as unknown
+    } catch {
+      throw new ApiError(400, 'INVALID_JSON', 'Request body must be valid JSON.')
+    }
+  } else {
+    request.body = rawBody
+  }
 }
 
 function safeOriginParts(value: string): { scheme: string; hostname: string; port: string } | null {
@@ -132,6 +160,7 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
         response.setHeader('Allow', `${route.methods.join(', ')}, OPTIONS`)
         throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Use a supported request method for this endpoint.')
       }
+      await ensureRequestBody(request)
       if (route.name === 'api-root') {
         sendJson(response, 200, {
           ok: true,
@@ -189,6 +218,20 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
       if (route.name === 'email-worker') {
         const database = await dbFactory(env)
         await handleEmailWorkerRoute(request, response, database, env)
+        return
+      }
+      if (route.name === 'getpaid-webhook') {
+        const database = await dbFactory(env)
+        const result = await handleGetPaidWebhook(request, database, env)
+        sendJson(response, result.status, result.body, method === 'HEAD')
+        return
+      }
+      if (route.name === 'payment-create' || route.name === 'payment-status') {
+        const database = await dbFactory(env)
+        const result = route.name === 'payment-create'
+          ? await handlePaymentCreate(request, database, env)
+          : await handlePaymentStatus(request, database)
+        sendJson(response, result.status, result.body, method === 'HEAD')
         return
       }
       if (route.name === 'unknown-db-table') throw new ApiError(404, 'UNKNOWN_TABLE', 'This data collection is not available.')
