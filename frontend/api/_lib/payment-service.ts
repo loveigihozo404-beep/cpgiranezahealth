@@ -181,7 +181,11 @@ export async function handlePaymentCreate(
 
   const saved = await database.query<QueryRow & { id: string; status: string; amount: string; currency: string; checkout_reference: string | null }>(
     `UPDATE course_payments
-       SET provider_reference=$2,checkout_reference=$3,provider_payload=$4::jsonb,status='PROCESSING',updated_at=now()
+       SET provider_reference=COALESCE(provider_reference,$2),
+           checkout_reference=COALESCE(checkout_reference,$3),
+           provider_payload=CASE WHEN status='SUCCESS' THEN provider_payload ELSE $4::jsonb END,
+           status=CASE WHEN status='SUCCESS' THEN 'SUCCESS' ELSE 'PROCESSING' END,
+           updated_at=now()
      WHERE id=$1::uuid
      RETURNING id::text AS id,status,amount::text AS amount,currency,checkout_reference`,
     [paymentId, providerId, providerReference, JSON.stringify({ id: providerId, reference: providerReference, status: providerPayload.status, method: providerPayload.method, amount: providerAmount })],
