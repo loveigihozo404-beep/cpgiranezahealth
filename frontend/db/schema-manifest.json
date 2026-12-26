@@ -59,7 +59,6 @@
     ["idx_audit_logs_user", "audit_logs", false], ["uq_careers_slug", "careers", true],
     ["idx_certificates_student", "certificates", false], ["fk_certificates_course", "certificates", false],
     ["uq_certificates_code", "certificates", true], ["uq_certificates_number", "certificates", true],
-    ["course_payments_one_active_per_enrollment_idx", "course_payments", true],
     ["fk_courses_category", "courses", false], ["idx_courses_published", "courses", false], ["uq_courses_slug", "courses", true],
     ["uq_course_categories_name", "course_categories", true], ["uq_course_categories_slug", "course_categories", true],
     ["idx_schedules_course", "course_schedules", false], ["idx_documents_admission", "documents", false], ["idx_documents_user", "documents", false],
