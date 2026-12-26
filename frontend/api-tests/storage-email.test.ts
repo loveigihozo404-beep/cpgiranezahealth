@@ -118,15 +118,23 @@ test('signed upload claim is bound and expires',()=>{
 test('private upload initialization requires an authorized admin, type, and size',async()=>{
   const token='6'.repeat(64)
   const authorized=storageDatabase()
+  const originalFetch=globalThis.fetch
+  globalThis.fetch=async(input,init)=>{
+    const url=new URL(String(input))
+    assert.equal(init?.method,'POST')
+    assert.match(url.pathname,/^\/storage\/v1\/object\/upload\/sign\/course-files\//)
+    return new Response(JSON.stringify({url:`/object/upload/sign/course-files/${url.pathname.split('/').pop()}`,token:'synthetic-supabase-signed-token'}),{status:200,headers:{'content-type':'application/json'}})
+  }
   const goodResponse=new TestResponse()
-  await handleStorageRoute('files',mockRequest('POST','/api/files',{authorization:`Bearer ${token}`},{action:'create-upload',bucket:'course-files',name:'lesson.pdf',type:'application/pdf',size:4096}),goodResponse as never,authorized.database,R2_ENV)
+  try{
+    await handleStorageRoute('files',mockRequest('POST','/api/files',{authorization:`Bearer ${token}`},{action:'create-upload',bucket:'course-files',name:'lesson.pdf',type:'application/pdf',size:4096}),goodResponse as never,authorized.database,SUPABASE_STORAGE_ENV)
+  }finally{globalThis.fetch=originalFetch}
   const initialized=JSON.parse(goodResponse.body)
   assert.equal(goodResponse.statusCode,200)
   assert.match(initialized.data.path,/^[a-f0-9]{48}\.pdf$/)
   assert.equal(typeof initialized.uploadToken,'string')
-  assert.equal(initialized.uploadToken.includes(String(verifyUploadToken(readR2Config(R2_ENV),initialized.uploadToken).diskName)),false)
-  assert.match(initialized.uploadUrl,/r2\.cloudflarestorage\.com/)
-  assert.equal(JSON.stringify(initialized).includes('synthetic-r2-secret'),false)
+  assert.match(initialized.uploadUrl,/zqwpqwfbrfrhutnbisui\.supabase\.co\/storage\/v1\/object\/upload\/sign\/course-files\//)
+  assert.equal(JSON.stringify(initialized).includes('synthetic-supabase-service-role-key'),false)
 
   const anonymous=storageDatabase()
   const denied=new TestResponse()
