@@ -37,14 +37,14 @@ function getPaidSecret(env: Environment): string {
   return key
 }
 
-function normalizeRwandaPhone(value: unknown): { phone: string; method: 'MTN_MOMO' | 'AIRTEL_MONEY' } {
+export function normalizeRwandaPhone(value: unknown): { phone: string; method: 'MTN_MOMO' | 'AIRTEL_MONEY' } {
   if (typeof value !== 'string') throw new ApiError(422, 'INVALID_PHONE', 'Enter an MTN or Airtel Rwanda phone number.')
   let digits = value.replace(/[\s()-]/g, '')
   if (digits.startsWith('+')) digits = digits.slice(1)
   if (digits.startsWith('0')) digits = '25' + digits
   if (!/^2507\d{8}$/.test(digits)) throw new ApiError(422, 'INVALID_PHONE', 'Use a Rwanda mobile number, for example 078XXXXXXX or 072XXXXXXX.')
-  const local = digits.slice(3)
-  const prefix = local.slice(0, 3)
+  const subscriber = digits.slice(3)
+  const prefix = `0${subscriber.slice(0, 2)}`
   if (prefix === '078' || prefix === '079') return { phone: '+' + digits, method: 'MTN_MOMO' }
   if (prefix === '072' || prefix === '073') return { phone: '+' + digits, method: 'AIRTEL_MONEY' }
   throw new ApiError(422, 'UNSUPPORTED_NETWORK', 'This phone number is not an MTN or Airtel Rwanda number.')
