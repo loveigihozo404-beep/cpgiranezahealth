@@ -1090,7 +1090,8 @@ export async function handleRpcRoute(name:string,request:RequestLike,database:Da
       `SELECT id::text AS id,email_verified,status,COALESCE(NULLIF(name,''),trim(COALESCE(first_name,'') || ' ' || COALESCE(last_name,''))) AS name
        FROM health WHERE id=$1::numeric AND lower(email)=$2 LIMIT 1`,[user.id,user.email])
     const student = account[0]
-    if (!student || !(student.email_verified === true || student.email_verified === 1 || student.email_verified === '1' || student.email_verified === 't') || !['ACTIVE','APPROVED','STUDENT'].includes(String(student.status ?? '').toUpperCase())) {
+    const emailVerified = student ? ['true','1','t'].includes(String(student.email_verified).toLowerCase()) : false
+    if (!student || !emailVerified || !['ACTIVE','APPROVED','STUDENT'].includes(String(student.status ?? '').toUpperCase())) {
       throw new ApiError(403,'CERTIFICATE_ACCOUNT_NOT_ELIGIBLE','Your student account must be active and email-verified before certificates can be issued.')
     }
     const issued = await database.query<QueryRow>(
