@@ -183,8 +183,8 @@ export async function handlePaymentCreate(
     `UPDATE course_payments
        SET provider_reference=COALESCE(provider_reference,$2),
            checkout_reference=COALESCE(checkout_reference,$3),
-           provider_payload=CASE WHEN status='SUCCESS' THEN provider_payload ELSE $4::jsonb END,
-           status=CASE WHEN status='SUCCESS' THEN 'SUCCESS' ELSE 'PROCESSING' END,
+           provider_payload=CASE WHEN status IN ('SUCCESS','FAILED','CANCELLED','REFUNDED','EXPIRED') THEN provider_payload ELSE $4::jsonb END,
+           status=CASE WHEN status IN ('SUCCESS','FAILED','CANCELLED','REFUNDED','EXPIRED') THEN status ELSE 'PROCESSING' END,
            updated_at=now()
      WHERE id=$1::uuid
      RETURNING id::text AS id,status,amount::text AS amount,currency,checkout_reference`,
