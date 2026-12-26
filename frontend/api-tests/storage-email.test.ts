@@ -434,7 +434,7 @@ test('paid course access requires a verified successful payment and a usable enr
     const database:Database={async query<Row extends QueryRow=QueryRow>(text:string):Promise<Row[]>{
       calls.push(text)
       if(text.includes('FROM api_sessions'))return [sessionRow('STUDENT','701')] as unknown as Row[]
-      if(text.includes('FROM courses WHERE slug='))return [{id:'4',material_path:courseFile.path,material_name:'guide.pdf',material_type:'application/pdf',material_size:'1234',is_material_public:0,is_published:1}] as unknown as Row[]
+      if(text.includes('FROM courses WHERE slug='))return [{id:'4',material_path:courseFile.path,material_name:'guide.pdf',material_type:'application/pdf',material_size:'1234',is_material_public:isPublic,is_published:1,price:'25000'}] as unknown as Row[]
       if(text.includes('FROM private_files'))return [courseFile] as unknown as Row[]
       if(text.includes('FROM course_payments p'))return [{allowed:paid}] as unknown as Row[]
       return []
@@ -448,7 +448,7 @@ test('paid course access requires a verified successful payment and a usable enr
     assert.deepEqual(JSON.parse(denied.body),{available:false,restricted:true,requiresPayment:true})
     const accessSql=unpaid.calls.find(sql=>sql.includes('FROM course_payments p'))??''
     assert.match(accessSql,/p\.verified_at IS NOT NULL/)
-    assert.match(accessSql,/NOT IN \('CANCELLED','REJECTED','WITHDRAWN'\)/)
+    assert.match(accessSql,/IN \('APPROVED','COMPLETED'\)/)
 
     const paid=makeDatabase(true)
     const allowed=new TestResponse()
