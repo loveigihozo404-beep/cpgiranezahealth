@@ -125,13 +125,30 @@ export async function handlePaymentCreate(
     throw new ApiError(409, 'PAYMENT_REQUEST_IN_PROGRESS', 'This payment request is already being processed. Please wait before retrying.')
   }
 
-  const paymentRows = await database.query<QueryRow & { id: string }>(
-    `INSERT INTO course_payments
-       (enrollment_id,student_id,course_id,provider,payment_method,amount,currency,status,idempotency_key,expires_at)
-     VALUES ($1::numeric,$2::numeric,$3::numeric,'GETPAID',$4,$5::numeric,'RWF','PENDING',$6,now()+interval '10 minutes')
-     RETURNING id::text AS id`,
-    [enrollmentId, user.id, enrollment.course_id, payer.method, amount, idempotencyKey],
-  )
+  let paymentRows: Array<QueryRow & { id: string }> = []
+  try {
+    paymentRows = await database.query<QueryRow & { id: string }>(
+      `INSERT INTO course_payments
+         (enrollment_id,student_id,course_id,provider,payment_method,amount,currency,status,idempotency_key,expires_at)
+       VALUES ($1::numeric,$2::numeric,$3::numeric,'GETPAID',$4,$5::numeric,'RWF','PENDING',$6,now()+interval '10 minutes')
+       RETURNING id::text AS id`,
+      [enrollmentId, user.id, enrollment.course_id, payer.method, amount, idempotencyKey],
+    )
+  } catch (error) {
+    if ((error as { code?: string })?.code === '23505') {
+      const active = await database.query<QueryRow & { id: string; status: string; amount: string; currency: string; provider_reference: string | null; checkout_reference: string | null }>(
+        `SELECT id::text AS id,status,amount::text AS amount,currency,provider_reference,checkout_reference
+         FROM course_payments WHERE enrollment_id=$1::numeric AND student_id=$2::numeric
+           AND status IN ('SUCCESS','PROCESSING','PENDING')
+         ORDER BY created_at DESC LIMIT 1`,
+        [enrollmentId, user.id],
+      )
+      if (active[0]?.status === 'SUCCESS') return { status: 200, body: { data: safePaymentResult(active[0]), alreadyPaid: true } }
+      if (active[0]?.provider_reference) return { status: 200, body: { data: safePaymentResult(active[0]), reusedPendingPayment: true } }
+      if (active[0]) throw new ApiError(409, 'PAYMENT_REQUEST_IN_PROGRESS', 'A payment request for this enrollment is still being prepared. Please wait before retrying.')
+    }
+    throw error
+  }
   const paymentId = paymentRows[0]?.id
   if (!paymentId) throw new ApiError(503, 'PAYMENT_RECORD_FAILED', 'The payment request could not be saved.')
 
