@@ -965,7 +965,7 @@ function VerifyCertificate() {
     }
   }, [])
 
-  return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Enter a certificate number or verification code to check an issued Carepath International Health Academy certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>Only enter the public certificate identifier. Private learner information is not displayed.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={verify} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>Certificate Verified</strong><span>Holder: {result.name} · Course: {result.course} · Issued: {result.date}</span></> : <><X /><strong>Certificate Not Found</strong><span>No valid certificate matches that code. Contact Carepath International Health Academy if you believe this is an error.</span></>}</div>}</div></section></>
+  return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Enter a certificate number or verification code to check an issued Carepath International Health Academy certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>Only enter the public certificate identifier. Private learner information is not displayed.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={() => void verify()} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>Certificate Verified</strong><span>Holder: {result.name} · Course: {result.course} · Issued: {result.date}</span></> : <><X /><strong>Certificate Not Found</strong><span>No valid certificate matches that code. Contact Carepath International Health Academy if you believe this is an error.</span></>}</div>}</div></section></>
 }
 function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const brand = useSiteContent('brand', BRAND_DEFAULTS)
@@ -1794,7 +1794,7 @@ function RegistrationPanel() {
     if (enrollmentsResult.error) throw enrollmentsResult.error
 
     setCourses(coursesResult.data ?? [])
-    setSchedules((schedulesResult.data ?? []).filter(schedule => !['CLOSED','CANCELLED','FULL'].includes(String(schedule.status ?? '').toUpperCase()) && Number(schedule.available_seats ?? 1) > 0 && new Date(schedule.ends_at).getTime() > Date.now()))
+    setSchedules((schedulesResult.data ?? []).filter((schedule: { status?: string; available_seats?: number; ends_at: string }) => !['CLOSED','CANCELLED','FULL'].includes(String(schedule.status ?? '').toUpperCase()) && Number(schedule.available_seats ?? 1) > 0 && new Date(schedule.ends_at).getTime() > Date.now()))
     setEnrollments(enrollmentsResult.data ?? [])
   }
 
