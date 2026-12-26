@@ -100,6 +100,7 @@ export async function handlePaymentCreate(
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     throw new ApiError(422, 'COURSE_NOT_PAYABLE', 'This course does not have a valid paid-course price.')
   }
+  const secret = getPaidSecret(env)
 
   const prior = await database.query<QueryRow & { id: string; status: string; amount: string; currency: string; provider_reference: string | null; checkout_reference: string | null }>(
     `SELECT id::text AS id,status,amount::text AS amount,currency,provider_reference,checkout_reference
@@ -111,6 +112,7 @@ export async function handlePaymentCreate(
   if (prior[0]) {
     if (prior[0].status === 'SUCCESS') return { status: 200, body: { data: safePaymentResult(prior[0]), alreadyPaid: true } }
     if (prior[0].provider_reference) return { status: 200, body: { data: safePaymentResult(prior[0]), reusedPendingPayment: true } }
+    throw new ApiError(409, 'PAYMENT_REQUEST_IN_PROGRESS', 'A payment request for this enrollment is still being prepared. Please wait before retrying.')
   }
 
   const existingKey = await database.query<QueryRow & { id: string; status: string; amount: string; currency: string; provider_reference: string | null; checkout_reference: string | null }>(
@@ -133,7 +135,6 @@ export async function handlePaymentCreate(
   const paymentId = paymentRows[0]?.id
   if (!paymentId) throw new ApiError(503, 'PAYMENT_RECORD_FAILED', 'The payment request could not be saved.')
 
-  const secret = getPaidSecret(env)
   let providerResponse: Response
   try {
     providerResponse = await fetcher('https://api.getpaid.rw/api/v1/payments', {
@@ -291,6 +292,13 @@ export async function handleGetPaidWebhook(
     throw new ApiError(400, 'WEBHOOK_METHOD_MISMATCH', 'The payment method is not supported.')
   }
 
+  const providerStatus = typeof payment.status === 'string' ? payment.status.toLowerCase() : ''
+  if (eventType === 'payment.succeeded' && providerStatus !== 'succeeded') {
+    throw new ApiError(400, 'WEBHOOK_STATUS_MISMATCH', 'The successful payment event does not contain a succeeded payment.')
+  }
+  if (eventType === 'payment.failed' && providerStatus && providerStatus !== 'failed') {
+    throw new ApiError(400, 'WEBHOOK_STATUS_MISMATCH', 'The failed payment event has an unexpected payment status.')
+  }
   const nextStatus = eventType === 'payment.succeeded' ? 'SUCCESS' : 'FAILED'
   const eventSummary = {
     eventId: typeof event.id === 'string' ? event.id : null,
