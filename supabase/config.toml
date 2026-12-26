@@ -1,0 +1,4 @@
+project_id = "feymsgkdgmqpjvetgqhc"
+
+[functions.carepath-getpaid-webhook]
+verify_jwt = false
