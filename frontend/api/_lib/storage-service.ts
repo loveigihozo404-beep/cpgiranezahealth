@@ -481,7 +481,7 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
             AND p.course_id = $2::numeric
             AND p.status = 'SUCCESS'
             AND p.verified_at IS NOT NULL
-            AND upper(COALESCE(e.status, '')) NOT IN ('CANCELLED','REJECTED','WITHDRAWN')
+            AND upper(COALESCE(e.status, '')) IN ('APPROVED','COMPLETED')
         ) AS allowed`,
         [user!.id, course.id],
       )
