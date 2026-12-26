@@ -431,8 +431,8 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
   const params = query(request)
   const slug = params.get('slug') ?? ''
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 180) throw new ApiError(422,'VALIDATION_ERROR','A valid course slug is required.')
-  const rows = await database.query<QueryRow & {id:string;material_path:string|null;material_name:string|null;material_type:string|null;material_size:string|null;is_material_public:unknown;is_published:unknown}>(
-    'SELECT id::text AS id,material_path,material_name,material_type,material_size::text AS material_size,is_material_public,is_published FROM courses WHERE slug=$1 AND is_published=1 LIMIT 1',[slug])
+  const rows = await database.query<QueryRow & {id:string;material_path:string|null;material_name:string|null;material_type:string|null;material_size:string|null;is_material_public:unknown;is_published:unknown;price:string|null}>(
+    'SELECT id::text AS id,material_path,material_name,material_type,material_size::text AS material_size,is_material_public,is_published,price::text AS price FROM courses WHERE slug=$1 AND is_published=1 LIMIT 1',[slug])
   const course = rows[0]
   if (!course) throw new ApiError(404,'NOT_FOUND','Course material is unavailable.')
   const infoOnly = params.get('info') === '1'
@@ -459,16 +459,16 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
   if (!exists.ok) throw new ApiError(503,'STORAGE_UNAVAILABLE','File storage is temporarily unavailable.')
   const user = await optionalUser(request,database)
   const isPublic = publicFlag(course.is_material_public)
-  if (!isPublic) {
+  const isPaidCourse = Number(course.price ?? 0) > 0
+  if (!isPublic || isPaidCourse) {
     const isAdmin = user?.role === 'ADMIN'
     const isStudent = user?.role === 'STUDENT'
     if (!isAdmin && !isStudent) {
-      if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:true})); return }
+      if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify({available:false,restricted:true,requiresPayment:isPaidCourse})); return }
       throw new ApiError(user ? 403 : 401,'FORBIDDEN','Sign in with a student account to access course materials.')
     }
-    // Opt-in guard: keep disabled until migration 0003 is installed on a verified,
-    // isolated Preview database and the payment sandbox has passed end-to-end tests.
-    if (!isAdmin && env.CPGH_ENFORCE_PAID_COURSE_ACCESS === 'true') {
+    // Enable only after the isolated Preview payment flow has passed end-to-end tests.
+    if (!isAdmin && isPaidCourse && env.CPGH_ENFORCE_PAID_COURSE_ACCESS === 'true') {
       const accessRows = await database.query<{allowed:boolean}>(
         `SELECT EXISTS (
           SELECT 1
