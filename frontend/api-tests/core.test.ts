@@ -1063,6 +1063,26 @@ test('admission lookup and certificate verification RPCs return only approved pu
   assert.equal((revokedResult.json as any).data[0].status, 'REVOKED')
 })
 
+test('administrator certificate templates always save with unique QR enabled', async () => {
+  const token = '7'.repeat(64)
+  const fake = scriptedDatabase([[syntheticAuthRow('ADMIN')], [], [{ id: '00000000-0000-4000-8000-000000000001' }]])
+  const result = await request('/api/admin/learning', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    env: { ...SYNTHETIC_AUTH_ENV },
+    getDatabase: () => fake.database,
+    body: {
+      operation: 'save_template',
+      course_id: '44',
+      name: 'Synthetic QR template',
+      template_config: { heading: 'Certificate of Completion', showQr: false },
+      is_active: true,
+    },
+  })
+  assert.equal(result.response.statusCode, 201)
+  assert.deepEqual(JSON.parse(fake.calls[2].params[2] as string), { heading: 'Certificate of Completion', showQr: true })
+})
+
 test('audit RPC requires an administrator and always records the authenticated actor', async () => {
   const token = '9'.repeat(64)
   const fake = scriptedDatabase([[syntheticAuthRow('ADMIN')], []])
