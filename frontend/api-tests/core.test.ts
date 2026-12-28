@@ -1115,3 +1115,29 @@ test('enabling public course material requires a stored document and unknown fil
   assert.equal((uploadAttempt.json as any).code, 'INVALID_FILE_REFERENCE')
   assert.equal(create.calls.length, 1)
 })
+
+
+test('certificate backfill requires a submitted passing exam, not just a COMPLETED enrollment', async () => {
+  const token = '6'.repeat(64)
+  const fake = scriptedDatabase([
+    [syntheticAuthRow('STUDENT')],
+    [{ id: '701', email_verified: true, status: 'ACTIVE', name: 'Synthetic Student' }],
+    [],
+  ])
+  const result = await request('/api/rpc/issue_eligible_certificates', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    env: SYNTHETIC_AUTH_ENV,
+    getDatabase: () => fake.database,
+    body: {},
+  })
+  assert.equal(result.response.statusCode, 200)
+  assert.equal((result.json as any).count, 0)
+  const issuanceSql = fake.calls[2]?.text ?? ''
+  assert.match(issuanceSql, /JOIN LATERAL/)
+  assert.match(issuanceSql, /ea\.passed=true/)
+  assert.match(issuanceSql, /ea\.submitted_at IS NOT NULL/)
+  assert.match(issuanceSql, /ea\.enrollment_id=e\.id/)
+  assert.match(issuanceSql, /exam_attempt_id/)
+  assert.match(issuanceSql, /ON CONFLICT \(student_id,course_id\) DO NOTHING/)
+})
