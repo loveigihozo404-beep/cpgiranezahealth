@@ -2400,7 +2400,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
         <p>Pass mark: {data.exam.pass_mark}% · Attempts: {data.exam.attempt_count}/{data.exam.max_attempts}{data.exam.duration_minutes ? ` · ${data.exam.duration_minutes} minutes` : ''}</p>
         {data.exam.attempts.filter(attempt => attempt.submitted_at).map(attempt => <p key={attempt.id}>Attempt {attempt.attempt_number}: {attempt.score}% — {attempt.passed ? 'Passed' : 'Not passed'}</p>)}
         {!allLessonsComplete && <p>Complete every lesson before starting the final exam.</p>}
-        {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Start final exam'}</button>}
+        {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Take Exam'}</button>}
         {remainingMs !== null && <p>{timeExpired ? 'Time expired. Submit now to record this attempt.' : `Time remaining: ${Math.floor(remainingMs / 60000)} min ${Math.floor((remainingMs / 1000) % 60)} sec`}</p>}
         {allLessonsComplete && activeAttemptId && data.exam.questions.map((question, index) => <fieldset className="student-exam-question" key={question.id}>
           <legend>{index + 1}. {question.question}</legend>
