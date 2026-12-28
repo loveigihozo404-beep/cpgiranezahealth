@@ -2102,7 +2102,7 @@ type LearningQuestion = { id: string; question: string; question_type: string; o
 type LearningData = {
   enrollment: { id: string; course_id: string; status: string }
   lessons: Array<{ id: string; title: string; description: string; content_type: string; content: string; completed: boolean }>
-  exam: null | { id: string; title: string; instructions: string; pass_mark: number; duration_minutes: number | null; max_attempts: number; attempt_count: number; attempts: Array<{ id: string; attempt_number: number; score: number | null; passed: boolean | null; submitted_at: string | null }>; questions: LearningQuestion[] }
+  exam: null | { id: string; title: string; instructions: string; pass_mark: number; duration_minutes: number | null; max_attempts: number; attempt_count: number; attempts: Array<{ id: string; attempt_number: number; score: number | null; passed: boolean | null; started_at: string; submitted_at: string | null }>; questions: LearningQuestion[] }
 }
 function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
   const [opened, setOpened] = useState(false)
@@ -2112,6 +2112,9 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [clock, setClock] = useState(Date.now())
+  const [activeAttemptId, setActiveAttemptId] = useState('')
+  useEffect(() => { if (!opened) return; const timer = window.setInterval(() => setClock(Date.now()), 1000); return () => window.clearInterval(timer) }, [opened])
   const load = async () => {
     if (!apiClient) throw new Error('The learning service is unavailable.')
     const { data: sessionData, error: sessionError } = await apiClient.auth.getSession()
@@ -2122,6 +2125,8 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
     const payload = await response.json() as { data?: LearningData; error?: string }
     if (!response.ok || !payload.data) throw new Error(payload.error || 'Course learning is not available yet. Confirm your enrollment and payment.')
     setData(payload.data)
+    const active = payload.data.exam?.attempts.find(attempt => !attempt.submitted_at)
+    setActiveAttemptId(active?.id || '')
   }
   const open = async () => {
     setOpened(true)
@@ -2147,6 +2152,26 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save lesson progress.') }
     finally { setSaving(false) }
   }
+
+  const startExam = async () => {
+    if (!apiClient || !data?.exam) return
+    setSaving(true); setError(''); setNotice('')
+    try {
+      const { data: sessionData } = await apiClient.auth.getSession()
+      const response = await fetch('/api/learning', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token || ''}` },
+        body: JSON.stringify({ operation: 'start_exam', enrollment_id: enrollmentId, exam_id: data.exam.id }),
+      })
+      const payload = await response.json() as { data?: { attempt_id: string; resumed?: boolean }; error?: string }
+      if (!response.ok || !payload.data) throw new Error(payload.error || 'Could not start the exam.')
+      setActiveAttemptId(payload.data.attempt_id)
+      setAnswers({})
+      setNotice(payload.data.resumed ? 'Resuming your active exam attempt.' : 'Exam started. Your time limit is now running.')
+      await load()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start the exam.') }
+    finally { setSaving(false) }
+  }
   const submitExam = async () => {
     if (!apiClient || !data?.exam) return
     setSaving(true); setError(''); setNotice('')
@@ -2155,11 +2180,11 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
       const response = await fetch('/api/learning', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token || ''}` },
-        body: JSON.stringify({ operation: 'submit_exam', enrollment_id: enrollmentId, exam_id: data.exam.id, answers }),
+        body: JSON.stringify({ operation: 'submit_exam', enrollment_id: enrollmentId, exam_id: data.exam.id, attempt_id: activeAttemptId, answers }),
       })
-      const payload = await response.json() as { data?: { score: number; passed: boolean; certificate?: { certificate_number: string } | null }; error?: string }
+      const payload = await response.json() as { data?: { score: number; passed: boolean; timed_out?: boolean; certificate?: { certificate_number: string } | null }; error?: string }
       if (!response.ok || !payload.data) throw new Error(payload.error || 'Exam submission failed.')
-      setNotice(payload.data.passed ? `You passed with ${payload.data.score}%. Your certificate has been issued.` : `Your score is ${payload.data.score}%. Review the lessons and try again if you have attempts remaining.`)
+      setNotice(payload.data.passed ? `You passed with ${payload.data.score}%. Your certificate has been issued.` : payload.data.timed_out ? 'Your exam time expired. This attempt was recorded as not passed.' : `Your score is ${payload.data.score}%. Review the lessons and try again if you have attempts remaining.`)
       setAnswers({})
       await load()
     } catch (e) { setError(e instanceof Error ? e.message : 'Exam submission failed.') }
@@ -2189,11 +2214,13 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
         <p>Pass mark: {data.exam.pass_mark}% · Attempts: {data.exam.attempt_count}/{data.exam.max_attempts}{data.exam.duration_minutes ? ` · ${data.exam.duration_minutes} minutes` : ''}</p>
         {data.exam.attempts.filter(attempt => attempt.submitted_at).map(attempt => <p key={attempt.id}>Attempt {attempt.attempt_number}: {attempt.score}% — {attempt.passed ? 'Passed' : 'Not passed'}</p>)}
         {!allLessonsComplete && <p>Complete every lesson before starting the final exam.</p>}
-        {allLessonsComplete && data.exam.attempt_count < data.exam.max_attempts && data.exam.questions.map((question, index) => <fieldset className="student-exam-question" key={question.id}>
+        {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Start final exam'}</button>}
+        {activeAttemptId && data.exam.duration_minutes && <p>Time remaining: {Math.floor(Math.max(0, (Date.parse(data.exam.attempts.find(attempt => attempt.id === activeAttemptId)?.started_at || '') + data.exam.duration_minutes * 60000 - clock) / 60000))} min {Math.floor((Math.max(0, (Date.parse(data.exam.attempts.find(attempt => attempt.id === activeAttemptId)?.started_at || '') + data.exam.duration_minutes * 60000 - clock) / 1000)) % 60)} sec</p>}
+        {allLessonsComplete && activeAttemptId && data.exam.questions.map((question, index) => <fieldset className="student-exam-question" key={question.id}>
           <legend>{index + 1}. {question.question}</legend>
           {question.options.map(option => <label key={option}><input type={question.question_type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'} name={question.id} checked={question.question_type === 'MULTIPLE_CHOICE' ? (Array.isArray(answers[question.id]) && (answers[question.id] as string[]).includes(option)) : answers[question.id] === option} onChange={event => setAnswers(current => ({ ...current, [question.id]: question.question_type === 'MULTIPLE_CHOICE' ? event.target.checked ? [...(Array.isArray(current[question.id]) ? current[question.id] as string[] : []), option] : (Array.isArray(current[question.id]) ? current[question.id] as string[] : []).filter(value => value !== option) : option }))} /> {option}</label>)}
         </fieldset>)}
-        {allLessonsComplete && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving || data.exam.questions.some(question => !answers[question.id] || Array.isArray(answers[question.id]) && !(answers[question.id] as string[]).length)} onClick={submitExam}>{saving ? 'Submitting…' : 'Submit final exam'}</button>}
+        {allLessonsComplete && activeAttemptId && <button type="button" className="button button-primary" disabled={saving || data.exam.questions.some(question => !answers[question.id] || Array.isArray(answers[question.id]) && !(answers[question.id] as string[]).length)} onClick={submitExam}>{saving ? 'Submitting…' : 'Submit final exam'}</button>}
         {data.exam.attempt_count >= data.exam.max_attempts && !data.exam.attempts.some(attempt => attempt.passed) && <p>You have used all exam attempts. Contact the institute for assistance.</p>}
       </section>}
       {!data.exam && <p>The final exam has not been published yet.</p>}
