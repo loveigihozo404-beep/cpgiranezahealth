@@ -2295,6 +2295,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
   const [notice, setNotice] = useState('')
   const [clock, setClock] = useState(Date.now())
   const [activeAttemptId, setActiveAttemptId] = useState('')
+  const [certificateIssued, setCertificateIssued] = useState(false)
   useEffect(() => { if (!opened) return; const timer = window.setInterval(() => setClock(Date.now()), 1000); return () => window.clearInterval(timer) }, [opened])
   const load = async () => {
     if (!apiClient) throw new Error('The learning service is unavailable.')
@@ -2366,6 +2367,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
       const payload = await response.json() as { data?: { score: number; passed: boolean; timed_out?: boolean; certificate?: { certificate_number: string } | null }; error?: string }
       if (!response.ok || !payload.data) throw new Error(payload.error || 'Exam submission failed.')
       setNotice(payload.data.passed ? `You passed with ${payload.data.score}%. Your certificate has been issued.` : payload.data.timed_out ? 'Your exam time expired. This attempt was recorded as not passed.' : `Your score is ${payload.data.score}%. Review the lessons and try again if you have attempts remaining.`)
+      setCertificateIssued(Boolean(payload.data.passed && payload.data.certificate))
       setAnswers({})
       await load()
     } catch (e) { setError(e instanceof Error ? e.message : 'Exam submission failed.') }
@@ -2380,7 +2382,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
     <div className="student-panel-header"><h4>Course learning</h4><button type="button" className="button button-light" onClick={() => setOpened(false)}>Close</button></div>
     {loading && <p>Loading course lessons…</p>}
     {error && <div className="student-alert error" role="alert">{error}</div>}
-    {notice && <div className="student-alert success" role="status">{notice}</div>}
+    {notice && <div className="student-alert success" role="status">{notice}{certificateIssued && <> <Link to="/dashboard/certificates">Open your certificate</Link></>}</div>}
     {data && <>
       <p>{data.lessons.filter(lesson => lesson.completed).length} of {data.lessons.length} lessons completed.</p>
       {data.lessons.map((lesson, index) => <article className="student-lesson-item" key={lesson.id}>
