@@ -467,8 +467,8 @@ async function handleCourseMaterial(request: StorageRequest, response: ServerRes
       if (infoOnly) { response.statusCode=200; response.setHeader('Content-Type','application/json; charset=utf-8'); response.setHeader('Cache-Control','no-store'); response.end(JSON.stringify(isPaidCourse ? {available:false,restricted:true,requiresPayment:true} : {available:false,restricted:true})); return }
       throw new ApiError(user ? 403 : 401,'FORBIDDEN','Sign in with a student account to access course materials.')
     }
-    // Enable only after the isolated Preview payment flow has passed end-to-end tests.
-    if (!isAdmin && isPaidCourse && env.CPGH_ENFORCE_PAID_COURSE_ACCESS === 'true') {
+    // Paid course files are always gated by a verified payment; administrators retain access.
+    if (!isAdmin && isPaidCourse) {
       const accessRows = await database.query<{allowed:boolean}>(
         `SELECT EXISTS (
           SELECT 1
