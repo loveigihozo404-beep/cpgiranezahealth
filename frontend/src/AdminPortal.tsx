@@ -198,6 +198,7 @@ const NAV_ITEMS = [
   { key: 'schedules', label: 'Schedules', icon: Calendar, section: 'LEARNING' },
   { key: 'enrollments', label: 'Enrollments', icon: ClipboardList, section: 'LEARNING' },
   { key: 'payments', label: 'Payments', icon: CreditCard, section: 'LEARNING' },
+  { key: 'learning-content', label: 'Lessons & Exams', icon: BookOpen, section: 'LEARNING' },
   { key: 'certificates', label: 'Certificates', icon: Award, section: 'LEARNING' },
   { key: 'website-content', label: 'Website Content', icon: Globe, section: 'CONTENT' },
   { key: 'news', label: 'News', icon: Newspaper, section: 'CONTENT' },
@@ -1219,6 +1220,129 @@ function AdminEnrollments({ toast }: { toast: (m: string, t?: ToastType) => void
 }
 
 
+
+function AdminLearningContent() {
+  type Lesson = { id: string; title: string; description: string; content_type: string; content: string; sort_order: number; is_published: boolean }
+  type Exam = { id: string; title: string; instructions: string; pass_mark: number; duration_minutes: number | null; max_attempts: number; is_published: boolean }
+  type Question = { id: string; exam_id: string; question: string; question_type: string; options: string[]; correct_answers: string[]; points: number; sort_order: number }
+  type Template = { id: string; name: string; template_config: Record<string, unknown>; is_active: boolean; version: number }
+  const { data: courses } = useAdminData(fetchCourses)
+  const [courseId, setCourseId] = useState('')
+  const [lessons, setLessons] = useState<Lesson[]>([])
+  const [exams, setExams] = useState<Exam[]>([])
+  const [questions, setQuestions] = useState<Question[]>([])
+  const [templates, setTemplates] = useState<Template[]>([])
+  const [lessonForm, setLessonForm] = useState<Partial<Lesson> | null>(null)
+  const [examForm, setExamForm] = useState<Partial<Exam> | null>(null)
+  const [questionForm, setQuestionForm] = useState<Partial<Question> | null>(null)
+  const [templateName, setTemplateName] = useState('CarePath Certificate')
+  const [templateJson, setTemplateJson] = useState(JSON.stringify({
+    brandName: 'Carepath International Health Academy',
+    heading: 'CERTIFICATE OF COMPLETION',
+    introText: 'This is to certify that',
+    completionText: 'has successfully completed the required learning and skills assessments for',
+    footerText: 'Building Health. Changing Lives.',
+    directorName: '',
+    orientation: 'portrait',
+    primaryColor: '#0879b9',
+    showQr: true
+  }, null, 2))
+  const [templateId, setTemplateId] = useState('')
+  const [templateActive, setTemplateActive] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  useEffect(() => { if (!courseId && courses.length) setCourseId(String(courses[0].id)) }, [courses, courseId])
+  const request = async (path: string, init?: RequestInit) => {
+    if (!apiClient) throw new Error('Admin API is unavailable.')
+    const { data: session, error: sessionError } = await apiClient.auth.getSession()
+    if (sessionError || !session.session?.access_token) throw new Error('Your administrator session has expired.')
+    const response = await fetch(path, { ...init, headers: { Authorization: `Bearer ${session.session.access_token}`, ...(init?.headers ?? {}) } })
+    const payload = await response.json() as { data?: any; error?: string }
+    if (!response.ok) throw new Error(payload.error || 'The request could not be completed.')
+    return payload.data
+  }
+  const load = useCallback(async () => {
+    if (!courseId) return
+    setLoading(true); setError('')
+    try {
+      const data = await request(`/api/admin/learning?course_id=${encodeURIComponent(courseId)}`)
+      setLessons(data.lessons ?? []); setExams(data.exams ?? []); setQuestions(data.questions ?? []); setTemplates(data.templates ?? [])
+      const active = (data.templates ?? []).find((item: Template) => item.is_active)
+      if (active) {
+        setTemplateId(active.id); setTemplateName(active.name); setTemplateActive(true)
+        setTemplateJson(JSON.stringify(active.template_config ?? {}, null, 2))
+      } else { setTemplateId(''); setTemplateActive(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load course content.') }
+    finally { setLoading(false) }
+  }, [courseId])
+  useEffect(() => { void load() }, [load])
+  const save = async (operation: string, values: Record<string, unknown>) => {
+    setSaving(true); setError(''); setNotice('')
+    try { await request('/api/admin/learning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operation, course_id: courseId, ...values }) }); setNotice('Saved successfully.'); setLessonForm(null); setExamForm(null); setQuestionForm(null); await load() }
+    catch (e) { setError(e instanceof Error ? e.message : 'Save failed.') }
+    finally { setSaving(false) }
+  }
+  const activeExam = exams[0]
+  return <div>
+    <div className="admin-page-header"><div><h1>Lessons, Exams & Certificates</h1><p>Manage course learning content, assessments and certificate wording.</p></div><button className="admin-btn admin-btn-ghost" onClick={() => void load()}><RefreshCw size={13} /> Refresh</button></div>
+    <div className="admin-card" style={{ padding: 16, marginBottom: 16 }}><label className="admin-field"><span>Course</span><select value={courseId} onChange={event => setCourseId(event.target.value)}><option value="">Select course…</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label></div>
+    {error && <div className="admin-card" style={{ padding: 12, color: '#ef7777' }}>{error}</div>}
+    {notice && <div className="admin-card" style={{ padding: 12, color: '#42c6a5' }}>{notice}</div>}
+    {loading ? <div className="admin-loading"><div className="admin-spinner" /></div> : <>
+      <div className="admin-card">
+        <div className="admin-card-header"><h3>Course lessons</h3><button className="admin-btn admin-btn-primary" onClick={() => setLessonForm({ content_type: 'TEXT', is_published: true, sort_order: lessons.length + 1 })}><Plus size={13} /> Add lesson</button></div>
+        {lessons.map(lesson => <div key={lesson.id} className="admin-list-row"><div><strong>{lesson.title}</strong><small>{lesson.content_type} · {lesson.is_published ? 'Published' : 'Draft'}</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setLessonForm(lesson)}><Pencil size={12} /> Edit</button></div>)}
+        {lessonForm && <form className="admin-form-grid" onSubmit={event => { event.preventDefault(); const fd = new FormData(event.currentTarget); void save('save_lesson', { id: lessonForm.id, title: fd.get('title'), description: fd.get('description'), content_type: fd.get('content_type'), content: fd.get('content'), sort_order: Number(fd.get('sort_order')), is_published: fd.get('is_published') === 'on' }) }}>
+          <label className="admin-field"><span>Title</span><input name="title" defaultValue={lessonForm.title} required /></label>
+          <label className="admin-field"><span>Content type</span><select name="content_type" defaultValue={lessonForm.content_type || 'TEXT'}>{['TEXT','VIDEO','PDF','FILE','LINK'].map(type => <option key={type}>{type}</option>)}</select></label>
+          <label className="admin-field"><span>Description</span><input name="description" defaultValue={lessonForm.description || ''} /></label>
+          <label className="admin-field"><span>Order</span><input name="sort_order" type="number" min="0" defaultValue={lessonForm.sort_order ?? 0} /></label>
+          <label className="admin-field admin-field-full"><span>Lesson content or resource URL</span><textarea name="content" rows={7} defaultValue={lessonForm.content || ''} required /></label>
+          <label><input name="is_published" type="checkbox" defaultChecked={lessonForm.is_published ?? true} /> Published for students</label>
+          <div><button className="admin-btn admin-btn-primary" disabled={saving}>Save lesson</button> <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setLessonForm(null)}>Cancel</button></div>
+        </form>}
+      </div>
+      <div className="admin-card">
+        <div className="admin-card-header"><h3>Final exam</h3><button className="admin-btn admin-btn-primary" onClick={() => setExamForm(activeExam || { pass_mark: 70, duration_minutes: 15, max_attempts: 3, is_published: true })}><Plus size={13} /> {activeExam ? 'Edit exam' : 'Create exam'}</button></div>
+        {exams.map(exam => <div className="admin-list-row" key={exam.id}><div><strong>{exam.title}</strong><small>Pass {exam.pass_mark}% · {exam.max_attempts} attempts · {exam.is_published ? 'Published' : 'Draft'}</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setExamForm(exam)}><Pencil size={12} /> Edit</button></div>)}
+        {examForm && <form className="admin-form-grid" onSubmit={event => { event.preventDefault(); const fd = new FormData(event.currentTarget); void save('save_exam', { id: examForm.id, title: fd.get('title'), instructions: fd.get('instructions'), pass_mark: Number(fd.get('pass_mark')), duration_minutes: fd.get('duration_minutes') || null, max_attempts: Number(fd.get('max_attempts')), is_published: fd.get('is_published') === 'on' }) }}>
+          <label className="admin-field"><span>Exam title</span><input name="title" defaultValue={examForm.title} required /></label>
+          <label className="admin-field"><span>Pass mark (%)</span><input name="pass_mark" type="number" min="0" max="100" defaultValue={examForm.pass_mark ?? 70} /></label>
+          <label className="admin-field"><span>Duration (minutes)</span><input name="duration_minutes" type="number" min="1" max="600" defaultValue={examForm.duration_minutes ?? 15} /></label>
+          <label className="admin-field"><span>Maximum attempts</span><input name="max_attempts" type="number" min="1" max="20" defaultValue={examForm.max_attempts ?? 3} /></label>
+          <label className="admin-field admin-field-full"><span>Instructions</span><textarea name="instructions" rows={3} defaultValue={examForm.instructions || ''} /></label>
+          <label><input name="is_published" type="checkbox" defaultChecked={examForm.is_published ?? true} /> Published for students</label>
+          <div><button className="admin-btn admin-btn-primary" disabled={saving}>Save exam</button> <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setExamForm(null)}>Cancel</button></div>
+        </form>}
+      </div>
+      <div className="admin-card">
+        <div className="admin-card-header"><h3>Exam questions</h3><button className="admin-btn admin-btn-primary" disabled={!activeExam} onClick={() => setQuestionForm({ exam_id: activeExam?.id, question_type: 'SINGLE_CHOICE', points: 1, sort_order: questions.length + 1 })}><Plus size={13} /> Add question</button></div>
+        {questions.map(question => <div className="admin-list-row" key={question.id}><div><strong>{question.question}</strong><small>{question.options.length} options · {question.points} point(s)</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setQuestionForm(question)}><Pencil size={12} /> Edit</button></div>)}
+        {questionForm && <form className="admin-form-grid" onSubmit={event => { event.preventDefault(); const fd = new FormData(event.currentTarget); const options = String(fd.get('options') || '').split('\n').map(value => value.trim()).filter(Boolean); const correct = String(fd.get('correct_answers') || '').split('\n').map(value => value.trim()).filter(Boolean); void save('save_question', { id: questionForm.id, exam_id: questionForm.exam_id || activeExam?.id, question: fd.get('question'), question_type: fd.get('question_type'), options, correct_answers: correct, points: Number(fd.get('points')), sort_order: Number(fd.get('sort_order')) }) }}>
+          <label className="admin-field admin-field-full"><span>Question</span><textarea name="question" rows={2} defaultValue={questionForm.question} required /></label>
+          <label className="admin-field"><span>Type</span><select name="question_type" defaultValue={questionForm.question_type || 'SINGLE_CHOICE'}>{['SINGLE_CHOICE','MULTIPLE_CHOICE','TRUE_FALSE'].map(type => <option key={type}>{type}</option>)}</select></label>
+          <label className="admin-field"><span>Points</span><input name="points" type="number" min="0.1" step="0.1" defaultValue={questionForm.points ?? 1} /></label>
+          <label className="admin-field admin-field-full"><span>Options (one per line)</span><textarea name="options" rows={4} defaultValue={(questionForm.options || []).join('\n')} required /></label>
+          <label className="admin-field admin-field-full"><span>Correct answer(s), exact option text, one per line</span><textarea name="correct_answers" rows={2} defaultValue={(questionForm.correct_answers || []).join('\n')} required /></label>
+          <label className="admin-field"><span>Order</span><input name="sort_order" type="number" min="0" defaultValue={questionForm.sort_order ?? 0} /></label>
+          <div><button className="admin-btn admin-btn-primary" disabled={saving}>Save question</button> <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setQuestionForm(null)}>Cancel</button></div>
+        </form>}
+      </div>
+      <div className="admin-card">
+        <div className="admin-card-header"><h3>Certificate template</h3><StatusBadge status={templateActive ? 'ACTIVE' : 'DRAFT'} /></div>
+        <p className="admin-table-muted">Edit the certificate wording and layout settings as JSON. Supported keys include brandName, heading, introText, completionText, footerText, directorName, orientation, primaryColor and showQr.</p>
+        <label className="admin-field"><span>Template name</span><input value={templateName} onChange={event => setTemplateName(event.target.value)} /></label>
+        <label className="admin-field"><span>Template configuration (JSON)</span><textarea rows={12} value={templateJson} onChange={event => setTemplateJson(event.target.value)} /></label>
+        <label><input type="checkbox" checked={templateActive} onChange={event => setTemplateActive(event.target.checked)} /> Make this the active certificate template for this course</label>
+        <div style={{ marginTop: 12 }}><button className="admin-btn admin-btn-primary" disabled={saving} onClick={() => { try { const config = JSON.parse(templateJson); void save('save_template', { id: templateId || undefined, name: templateName, template_config: config, is_active: templateActive }) } catch { setError('Template JSON is invalid. Please correct it before saving.') } }}>Save certificate template</button></div>
+        {templates.filter(template => !template.is_active).map(template => <div className="admin-list-row" key={template.id}><div><strong>{template.name}</strong><small>Version {template.version} · Inactive</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => { setTemplateId(template.id); setTemplateName(template.name); setTemplateJson(JSON.stringify(template.template_config, null, 2)); setTemplateActive(true) }}>Edit / activate</button></div>)}
+      </div>
+    </>}
+  </div>
+}
+
 function AdminPayments() {
   type PaymentRow = { id: string; enrollment_id: string; student_name: string; student_email: string; course_title: string; payment_method: string; amount: string; currency: string; status: string; provider_reference?: string | null; checkout_reference?: string | null; verified_at?: string | null; created_at: string }
   const [items, setItems] = useState<PaymentRow[]>([])
@@ -2201,6 +2325,7 @@ export default function Admin() {
     schedules: <AdminSchedules toast={showToast} />,
     enrollments: <AdminEnrollments toast={showToast} />,
     payments: <AdminPayments />,
+    'learning-content': <AdminLearningContent />,
     certificates: <AdminCertificates toast={showToast} />,
     'website-content': <AdminWebsiteContent toast={showToast} />,
     news: <AdminNews toast={showToast} />,
