@@ -259,7 +259,7 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
     const [lessons, exams, templates] = await Promise.all([
       database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,title,description,content_type,content,sort_order,is_published FROM course_lessons WHERE course_id=$1::numeric ORDER BY sort_order,created_at`, [courseId]),
       database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,title,instructions,pass_mark,duration_minutes,max_attempts,is_published FROM course_exams WHERE course_id=$1::numeric ORDER BY created_at DESC`, [courseId]),
-      database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,name,version,template_config,is_active,updated_at FROM certificate_templates WHERE course_id=$1::numeric OR course_id IS NULL ORDER BY is_active DESC,updated_at DESC`, [courseId]),
+      database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,name,version,template_config,is_active,updated_at FROM certificate_templates WHERE course_id=$1::numeric ORDER BY is_active DESC,updated_at DESC`, [courseId]),
     ])
     const examIds = exams.map(row => String(row.id))
     let questions: QueryRow[] = []
