@@ -1285,6 +1285,22 @@ function AdminLearningContent() {
     finally { setSaving(false) }
   }
   const activeExam = exams[0]
+  const templateConfig = (() => {
+    try {
+      const parsed = JSON.parse(templateJson)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+    } catch { return {} }
+  })()
+  const templateValue = (key: string, fallback = '') => typeof templateConfig[key] === 'string' ? String(templateConfig[key]) : fallback
+  const updateTemplateField = (key: string, value: string | boolean) => {
+    setTemplateJson(current => {
+      try {
+        const parsed = JSON.parse(current)
+        const base = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+        return JSON.stringify({ ...base, [key]: value }, null, 2)
+      } catch { return JSON.stringify({ [key]: value }, null, 2) }
+    })
+  }
   return <div>
     <div className="admin-page-header"><div><h1>Lessons, Exams & Certificates</h1><p>Manage course learning content, assessments and certificate wording.</p></div><button className="admin-btn admin-btn-ghost" onClick={() => void load()}><RefreshCw size={13} /> Refresh</button></div>
     <div className="admin-card" style={{ padding: 16, marginBottom: 16 }}><label className="admin-field"><span>Course</span><select value={courseId} onChange={event => setCourseId(event.target.value)}><option value="">Select course…</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label></div>
@@ -1331,12 +1347,56 @@ function AdminLearningContent() {
         </form>}
       </div>
       <div className="admin-card">
-        <div className="admin-card-header"><h3>Certificate template</h3><StatusBadge status={templateActive ? 'ACTIVE' : 'DRAFT'} /></div>
-        <p className="admin-table-muted">Edit the certificate wording and layout settings as JSON. Supported keys include brandName, heading, introText, completionText, footerText, directorName, orientation, primaryColor and showQr.</p>
+        <div className="admin-card-header"><div><h3>Certificate designer</h3><p className="admin-table-muted">Design the certificate once. Every newly generated certificate for this course will use the active template.</p></div><StatusBadge status={templateActive ? 'ACTIVE' : 'DRAFT'} /></div>
         <label className="admin-field"><span>Template name</span><input value={templateName} onChange={event => setTemplateName(event.target.value)} /></label>
-        <label className="admin-field"><span>Template configuration (JSON)</span><textarea rows={12} value={templateJson} onChange={event => setTemplateJson(event.target.value)} /></label>
-        <label><input type="checkbox" checked={templateActive} onChange={event => setTemplateActive(event.target.checked)} /> Make this the active certificate template for this course</label>
-        <div style={{ marginTop: 12 }}><button className="admin-btn admin-btn-primary" disabled={saving} onClick={() => { try { const config = JSON.parse(templateJson); void save('save_template', { id: templateId || undefined, name: templateName, template_config: config, is_active: templateActive }) } catch { setError('Template JSON is invalid. Please correct it before saving.') } }}>Save certificate template</button></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(280px,0.9fr)', gap: 18, alignItems: 'start' }}>
+          <div>
+            <div className="admin-form-grid">
+              <label className="admin-field"><span>Certificate heading</span><input value={templateValue('heading', 'CERTIFICATE OF COMPLETION')} onChange={event => updateTemplateField('heading', event.target.value)} /></label>
+              <label className="admin-field"><span>Provider label</span><input value={templateValue('providerLabel', 'BLS Provider')} onChange={event => updateTemplateField('providerLabel', event.target.value)} /></label>
+              <label className="admin-field admin-field-full"><span>Academy / institution name</span><input value={templateValue('brandName', 'Carepath International Health Academy')} onChange={event => updateTemplateField('brandName', event.target.value)} /></label>
+              <label className="admin-field admin-field-full"><span>Logo image URL</span><input value={templateValue('logoUrl', 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png')} onChange={event => updateTemplateField('logoUrl', event.target.value)} placeholder="https://…" /></label>
+              <label className="admin-field admin-field-full"><span>Introduction wording</span><input value={templateValue('introText', 'This is to certify that')} onChange={event => updateTemplateField('introText', event.target.value)} /></label>
+              <label className="admin-field admin-field-full"><span>Completion wording</span><textarea rows={3} value={templateValue('completionText', 'has successfully completed the required learning and skills assessments for')} onChange={event => updateTemplateField('completionText', event.target.value)} /></label>
+              <label className="admin-field"><span>Orientation</span><select value={templateValue('orientation', 'landscape')} onChange={event => updateTemplateField('orientation', event.target.value)}><option value="landscape">Landscape (A4)</option><option value="portrait">Portrait (A4)</option></select></label>
+              <label className="admin-field"><span>Border style</span><select value={templateValue('borderStyle', 'double')} onChange={event => updateTemplateField('borderStyle', event.target.value)}><option value="solid">Solid</option><option value="double">Double</option><option value="dashed">Dashed</option></select></label>
+              <label className="admin-field"><span>Main colour</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(templateValue('primaryColor', '#0879b9')) ? templateValue('primaryColor', '#0879b9') : '#0879b9'} onChange={event => updateTemplateField('primaryColor', event.target.value)} /></label>
+              <label className="admin-field"><span>Paper background</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(templateValue('backgroundColor', '#ffffff')) ? templateValue('backgroundColor', '#ffffff') : '#ffffff'} onChange={event => updateTemplateField('backgroundColor', event.target.value)} /></label>
+              <label className="admin-field"><span>Border colour</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(templateValue('borderColor', '#0879b9')) ? templateValue('borderColor', '#0879b9') : '#0879b9'} onChange={event => updateTemplateField('borderColor', event.target.value)} /></label>
+              <label className="admin-field"><span>Director / signer name</span><input value={templateValue('directorName', '')} onChange={event => updateTemplateField('directorName', event.target.value)} /></label>
+              <label className="admin-field"><span>Signer title</span><input value={templateValue('signatureTitle', 'Director')} onChange={event => updateTemplateField('signatureTitle', event.target.value)} /></label>
+              <label className="admin-field"><span>City / country</span><input value={templateValue('cityCountry', 'Kigali, Rwanda')} onChange={event => updateTemplateField('cityCountry', event.target.value)} /></label>
+              <label className="admin-field admin-field-full"><span>Footer wording</span><textarea rows={2} value={templateValue('footerText', 'Scan this QR code to verify this certificate.')} onChange={event => updateTemplateField('footerText', event.target.value)} /></label>
+            </div>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" checked={templateConfig.showQr !== false} onChange={event => updateTemplateField('showQr', event.target.checked)} /> Add a unique QR code to every issued certificate</label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}><input type="checkbox" checked={templateActive} onChange={event => setTemplateActive(event.target.checked)} /> Make this the active certificate template for this course</label>
+            <details style={{ marginTop: 14 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Advanced template settings (JSON)</summary>
+              <label className="admin-field" style={{ marginTop: 10 }}><span>Template configuration</span><textarea rows={10} value={templateJson} onChange={event => setTemplateJson(event.target.value)} /></label>
+            </details>
+            <div style={{ marginTop: 14 }}><button className="admin-btn admin-btn-primary" disabled={saving} onClick={() => { try { const config = JSON.parse(templateJson); if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('invalid'); void save('save_template', { id: templateId || undefined, name: templateName, template_config: config, is_active: templateActive }) } catch { setError('Template settings are invalid. Please correct them before saving.') } }}>Save certificate design</button></div>
+          </div>
+          <div style={{ position: 'sticky', top: 12 }}>
+            <div style={{ fontWeight: 700, marginBottom: 8 }}>Live certificate preview</div>
+            <div style={{ width: '100%', aspectRatio: templateValue('orientation', 'landscape') === 'portrait' ? '0.707' : '1.414', background: /^#[0-9a-f]{6}$/i.test(templateValue('backgroundColor', '#ffffff')) ? templateValue('backgroundColor', '#ffffff') : '#ffffff', border: (templateValue('borderStyle', 'double') === 'double' ? '5px double ' : templateValue('borderStyle', 'double') === 'dashed' ? '2px dashed ' : '2px solid ') + (/^#[0-9a-f]{6}$/i.test(templateValue('borderColor', '#0879b9')) ? templateValue('borderColor', '#0879b9') : '#0879b9'), padding: '5%', color: '#172033', boxShadow: '0 5px 20px rgba(0,0,0,.12)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'center', overflow: 'hidden' }}>
+              <div>
+                {templateValue('logoUrl', 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png') && <img src={templateValue('logoUrl', 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png')} alt="Certificate logo preview" style={{ maxWidth: '34%', maxHeight: 54, objectFit: 'contain', margin: '0 auto 6px' }} />}
+                <div style={{ fontSize: 'clamp(9px,1.2vw,14px)', fontWeight: 700, color: /^#[0-9a-f]{6}$/i.test(templateValue('primaryColor', '#0879b9')) ? templateValue('primaryColor', '#0879b9') : '#0879b9' }}>{templateValue('brandName', 'Carepath International Health Academy')}</div>
+                <div style={{ fontSize: 'clamp(13px,2vw,22px)', fontWeight: 800, letterSpacing: '.04em', margin: '8px 0' }}>{templateValue('heading', 'CERTIFICATE OF COMPLETION')}</div>
+                <div style={{ fontSize: 11 }}>{templateValue('introText', 'This is to certify that')}</div>
+                <div style={{ fontSize: 'clamp(17px,2.8vw,30px)', fontWeight: 800, margin: '10px 0', color: '#111827' }}>STUDENT FULL NAME</div>
+                <div style={{ fontSize: 11 }}>{templateValue('completionText', 'has successfully completed the required learning and skills assessments for')}</div>
+                <div style={{ fontSize: 'clamp(14px,2vw,21px)', fontWeight: 700, margin: '8px 0', color: /^#[0-9a-f]{6}$/i.test(templateValue('primaryColor', '#0879b9')) ? templateValue('primaryColor', '#0879b9') : '#0879b9' }}>BASIC LIFE SUPPORT</div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 8, fontSize: 9 }}>
+                <div style={{ textAlign: 'left' }}><strong>{templateValue('directorName', 'Director Name')}</strong><div>{templateValue('signatureTitle', 'Director')}</div><div>{templateValue('cityCountry', 'Kigali, Rwanda')}</div></div>
+                {templateConfig.showQr !== false && <div style={{ width: 48, height: 48, border: '1px solid #111', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, flexShrink: 0 }}>QR CODE</div>}
+              </div>
+              <div style={{ fontSize: 8, opacity: .8 }}>{templateValue('footerText', 'Scan this QR code to verify this certificate.')}</div>
+            </div>
+            <p className="admin-table-muted" style={{ marginTop: 8 }}>Preview uses sample student/course details. The real certificate receives the learner's verified details and its own QR code.</p>
+          </div>
+        </div>
         {templates.filter(template => !template.is_active).map(template => <div className="admin-list-row" key={template.id}><div><strong>{template.name}</strong><small>Version {template.version} · Inactive</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => { setTemplateId(template.id); setTemplateName(template.name); setTemplateJson(JSON.stringify(template.template_config, null, 2)); setTemplateActive(true) }}>Edit / activate</button></div>)}
       </div>
     </>}
