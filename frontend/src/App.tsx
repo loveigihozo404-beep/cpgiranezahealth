@@ -1099,9 +1099,10 @@ function Partnership() {
 }
 function FAQ() { const faqContent = useSiteContent('content.faq', FAQ_DEFAULTS); const faqs = faqContent.items; const [open, setOpen] = useState(0); return <><PageIntro eyebrow="Questions, answered" title="A clearer start." text="Find quick answers about learning, support and working with Carepath International Health Academy." /><section className="section"><div className="container faq-list">{faqs.map((item, i) => <div className={`faq-item ${open === i ? 'open' : ''}`} key={item.question}><button onClick={() => setOpen(open === i ? -1 : i)}><span>{item.question}</span><ChevronDown size={18} /></button>{open === i && <p>{item.answer}</p>}</div>)}</div></section></> }
 function VerifyCertificate() {
+  type VerificationResult = { found: boolean; name?: string; course?: string; date?: string; number?: string; code?: string; status?: string; template?: Record<string, unknown> }
   const [code, setCode] = useState('')
   const [checking, setChecking] = useState(false)
-  const [result, setResult] = useState<{ found: boolean; name?: string; course?: string; date?: string } | null>(null)
+  const [result, setResult] = useState<VerificationResult | null>(null)
 
   async function verify(value = code) {
     const lookupCode = value.trim()
@@ -1109,14 +1110,23 @@ function VerifyCertificate() {
     setChecking(true)
     setResult(null)
     if (!apiClient) { setResult({ found: false }); setChecking(false); return }
-    const { data, error } = await apiClient.rpc('verify_certificate', { p_code: lookupCode })
-    setChecking(false)
-    const certificate = (data as { certificate_number?: string; holder_name?: string; course_title?: string; issue_date?: string }[] | null)?.[0]
-    if (!error && certificate) {
-      setResult({ found: true, name: certificate.holder_name, course: certificate.course_title, date: certificate.issue_date })
-    } else {
-      setResult({ found: false })
-    }
+    try {
+      const { data, error } = await apiClient.rpc('verify_certificate', { p_code: lookupCode })
+      const certificate = (data as { certificate_number?: string; verification_code?: string; holder_name?: string; course_title?: string; issue_date?: string; status?: string; template_config?: Record<string, unknown> }[] | null)?.[0]
+      if (!error && certificate) {
+        setResult({
+          found: true,
+          name: certificate.holder_name,
+          course: certificate.course_title,
+          date: certificate.issue_date,
+          number: certificate.certificate_number,
+          code: certificate.verification_code || lookupCode,
+          status: String(certificate.status || 'VALID').toUpperCase(),
+          template: certificate.template_config || {},
+        })
+      } else setResult({ found: false })
+    } catch { setResult({ found: false }) }
+    finally { setChecking(false) }
   }
 
   useEffect(() => {
@@ -1127,7 +1137,8 @@ function VerifyCertificate() {
     }
   }, [])
 
-  return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Enter a certificate number or verification code to check an issued Carepath International Health Academy certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>Only enter the public certificate identifier. Private learner information is not displayed.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={() => void verify()} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>Certificate Verified</strong><span>Holder: {result.name} · Course: {result.course} · Issued: {result.date}</span></> : <><X /><strong>Certificate Not Found</strong><span>No valid certificate matches that code. Contact Carepath International Health Academy if you believe this is an error.</span></>}</div>}</div></section></>
+  const valid = result?.status === 'VALID'
+  return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Scan the QR code or enter a certificate number to verify an issued Carepath International Health Academy certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>This public page confirms the certificate's authenticity and current status.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={() => void verify()} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found && valid ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>{valid ? 'Certificate is VALID' : 'Certificate is REVOKED'}</strong><span>Holder: {result.name} · Course: {result.course} · Certificate No.: {result.number} · Issued: {result.date}</span>{valid && <button type="button" className="button button-primary" style={{ marginTop: 12 }} onClick={() => openCertificatePrintWindow({ student: result.name || 'Certificate holder', course: result.course || 'Training course', number: result.number || '', code: result.code || code, date: result.date || '' }, result.template || {})}>View / Download Certificate</button>}</> : <><X /><strong>Certificate Not Found</strong><span>No certificate matches that identifier. Contact Carepath International Health Academy if you believe this is an error.</span></>}</div>}</div></section></>
 }
 function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const brand = useSiteContent('brand', BRAND_DEFAULTS)
@@ -2679,23 +2690,32 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   const completionText = templateText('completionText', 'has successfully completed the required learning and skills assessments for')
   const footerText = templateText('footerText', 'Scan this QR code to view the certificate holder, course and issue date on our official verification page.')
   const directorName = templateText('directorName', '')
-  const orientation = template.orientation === 'landscape' ? 'landscape' : 'portrait'
+  const signatureTitle = templateText('signatureTitle', 'Director')
+  const cityCountry = templateText('cityCountry', 'Kigali, Rwanda')
+  const providerLabel = templateText('providerLabel', 'BLS Provider')
+  const orientation = template.orientation === 'portrait' ? 'portrait' : 'landscape'
   const pageWidth = orientation === 'landscape' ? '297mm' : '210mm'
   const pageHeight = orientation === 'landscape' ? '210mm' : '297mm'
   const showQr = template.showQr !== false
-  const primaryColor = typeof template.primaryColor === 'string' && /^#[0-9a-f]{6}$/i.test(template.primaryColor) ? template.primaryColor : '#0879b9'
+  const safeColor = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+  const primaryColor = safeColor(template.primaryColor, '#0879b9')
+  const backgroundColor = safeColor(template.backgroundColor, '#ffffff')
+  const borderColor = safeColor(template.borderColor, primaryColor)
+  const borderStyle = ['solid', 'double', 'dashed'].includes(String(template.borderStyle)) ? String(template.borderStyle) : 'double'
+  const requestedLogo = typeof template.logoUrl === 'string' ? template.logoUrl.trim() : ''
+  const logoUrl = /^https?:\\/\\//i.test(requestedLogo) ? escapeHtml(requestedLogo) : 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png'
   const verifyUrl = window.location.origin + '/verify-certificate?code=' + encodeURIComponent(info.code)
   const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=2&data=' + encodeURIComponent(verifyUrl)
   const printWindow = window.open('', '_blank', 'width=1000,height=1200')
   if (!printWindow) throw new Error('Please allow pop-ups to download or print your certificate.')
   let html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + number + ' - Carepath International Health Academy Certificate</title><style>' +
     '@page{size:A4 ' + orientation + ';margin:0}*{box-sizing:border-box}html,body{margin:0;width:' + pageWidth + ';min-height:' + pageHeight + ';background:#fff;color:#172033;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-    '.sheet{position:relative;width:' + pageWidth + ';min-height:' + pageHeight + ';margin:0 auto;padding:8mm 13mm 10mm;overflow:hidden;background:#fff;border:1px solid #dce4ec}.top{height:15mm;margin:-8mm -13mm 9mm;background:' + primaryColor + ';color:#fff;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:1.2px}.head{display:flex;align-items:center;justify-content:space-between;min-height:43mm;gap:8mm}.provider{font-size:25pt;line-height:1.03;font-weight:800;color:' + primaryColor + '}.brand{display:flex;align-items:center;gap:3mm;max-width:92mm}.brand img{width:30mm;height:25mm;object-fit:contain}.brand strong{display:block;color:#07549a;font-size:14pt;line-height:1.15}.brand span{display:block;color:#258b55;font-size:8pt;margin-top:1.5mm}.number{text-align:right;font-size:8.5pt;color:#475569;margin:3mm 0 7mm}.number b{color:#123e70}.intro{text-align:center;font-size:12pt;margin:0 0 3mm}.student{text-align:center;font-size:23pt;font-weight:800;color:#101827;margin:0 0 5mm;overflow-wrap:anywhere}.complete{text-align:center;font-size:11pt;line-height:1.55;margin:0 auto 3mm;max-width:165mm}.course{text-align:center;color:#07549a;font-size:17pt;font-weight:800;margin:0 auto 8mm;max-width:170mm}.details{display:grid;grid-template-columns:1fr 1fr;gap:7mm 14mm;margin:0 auto;width:88%;text-align:center}.detail b{display:block;color:#07549a;font-size:11pt;margin-bottom:2mm}.detail span{display:block;color:#374151;font-size:10pt;overflow-wrap:anywhere}.verification{display:flex;flex-direction:column;align-items:center;margin:9mm auto 0;text-align:center}.verification b{color:#07549a;font-size:11pt;margin-bottom:2mm}.verification img{width:38mm;height:38mm;object-fit:contain;margin:1mm auto}.verification span{font-size:8pt;color:#475569;overflow-wrap:anywhere;max-width:150mm}.verify-url{font-size:8pt;color:#07549a;margin-top:2mm;overflow-wrap:anywhere}.watermark{position:absolute;z-index:0;left:0;right:0;top:105mm;text-align:center;font-size:100pt;font-weight:900;color:rgba(8,121,185,.035);pointer-events:none}.sheet>*{position:relative;z-index:1}.top{z-index:2}.head{z-index:1}' +
+    '.sheet{position:relative;width:' + pageWidth + ';min-height:' + pageHeight + ';margin:0 auto;padding:8mm 13mm 10mm;overflow:hidden;background:' + backgroundColor + ';border:5px ' + borderStyle + ' ' + borderColor + '}.top{height:15mm;margin:-8mm -13mm 9mm;background:' + primaryColor + ';color:#fff;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:1.2px;text-align:center;padding:0 8mm}.head{display:flex;align-items:center;justify-content:space-between;min-height:43mm;gap:8mm}.provider{font-size:25pt;line-height:1.03;font-weight:800;color:' + primaryColor + ';white-space:pre-line}.brand{display:flex;align-items:center;gap:3mm;max-width:92mm}.brand img{width:30mm;height:25mm;object-fit:contain}.brand strong{display:block;color:' + primaryColor + ';font-size:14pt;line-height:1.15}.brand span{display:block;color:#258b55;font-size:8pt;margin-top:1.5mm}.number{text-align:right;font-size:8.5pt;color:#475569;margin:3mm 0 7mm}.number b{color:' + primaryColor + '}.intro{text-align:center;font-size:12pt;margin:0 0 3mm}.student{text-align:center;font-size:23pt;font-weight:800;color:#101827;margin:0 0 5mm;overflow-wrap:anywhere}.complete{text-align:center;font-size:11pt;line-height:1.55;margin:0 auto 3mm;max-width:165mm}.course{text-align:center;color:#07549a;font-size:17pt;font-weight:800;margin:0 auto 8mm;max-width:170mm}.details{display:grid;grid-template-columns:1fr 1fr;gap:7mm 14mm;margin:0 auto;width:88%;text-align:center}.detail b{display:block;color:#07549a;font-size:11pt;margin-bottom:2mm}.detail span{display:block;color:#374151;font-size:10pt;overflow-wrap:anywhere}.verification{display:flex;flex-direction:column;align-items:center;margin:9mm auto 0;text-align:center}.verification b{color:#07549a;font-size:11pt;margin-bottom:2mm}.verification img{width:38mm;height:38mm;object-fit:contain;margin:1mm auto}.verification span{font-size:8pt;color:#475569;overflow-wrap:anywhere;max-width:150mm}.verify-url{font-size:8pt;color:#07549a;margin-top:2mm;overflow-wrap:anywhere}.watermark{position:absolute;z-index:0;left:0;right:0;top:105mm;text-align:center;font-size:100pt;font-weight:900;color:rgba(8,121,185,.035);pointer-events:none}.sheet>*{position:relative;z-index:1}.top{z-index:2}.head{z-index:1}' +
     '@media screen{body{width:100%;min-height:100vh;background:#e9eef4;padding:12px}.sheet{box-shadow:0 8px 32px #10233b22}}@media print{html,body{width:' + pageWidth + ';height:' + pageHeight + '}.sheet{margin:0;box-shadow:none}}' +
-    '</style></head><body><main class="sheet"><div class="watermark">✚</div><div class="top">BASIC LIFE SUPPORT</div>' +
-    '<header class="head"><div class="provider">BLS<br>Provider</div><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="Carepath International Health Academy logo"><div><strong>' + brandName + '</strong><span>Building Health. Changing Lives.</span></div></div></header>' +
+    '</style></head><body><main class="sheet"><div class="watermark">✚</div><div class="top">' + heading + '</div>' +
+    '<header class="head"><div class="provider">' + providerLabel + '</div><div class="brand"><img src="' + logoUrl + '" alt="Carepath International Health Academy logo"><div><strong>' + brandName + '</strong><span>' + cityCountry + '</span></div></div></header>' +
     '<div class="number">Certificate No. <b>' + number + '</b></div><p class="intro">' + introText + '</p><h1 class="student">' + student + '</h1><p class="complete">' + completionText + '</p><h2 class="course">' + course + '</h2>' +
-    '<div class="details"><div class="detail"><b>Issue Date</b><span>' + date + '</span></div><div class="detail"><b>Academy</b><span>' + brandName + '</span></div><div class="detail"><b>Certificate Status</b><span>Issued</span></div><div class="detail"><b>Verification Code</b><span>' + code + '</span></div>' + (directorName ? '<div class="detail"><b>Director</b><span>' + directorName + '</span></div>' : '') + '</div>' +
+    '<div class="details"><div class="detail"><b>Issue Date</b><span>' + date + '</span></div><div class="detail"><b>Academy</b><span>' + brandName + '</span></div><div class="detail"><b>Certificate Status</b><span>Issued</span></div><div class="detail"><b>Verification Code</b><span>' + code + '</span></div>' + (directorName ? '<div class="detail"><b>' + signatureTitle + '</b><span>' + directorName + '</span></div>' : '') + '</div>' +
     '<section class="verification">' + (showQr ? '<b>SCAN TO VERIFY CERTIFICATE</b><img src="' + qrUrl + '" alt="QR code linking to the official certificate verification page">' : '') + '<span>' + footerText + '</span><div class="verify-url">' + verifyUrl + '</div></section>' +
     '</main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},900)})</script></body></html>'
   printWindow.document.open()
