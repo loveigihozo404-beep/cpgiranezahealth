@@ -221,7 +221,7 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
         const database = await dbFactory(env)
         const result = route.name === 'payment-create'
           ? await handlePaymentCreate(request, database, env)
-          : await handlePaymentStatus(request, database)
+          : await handlePaymentStatus(request, database, env)
         sendJson(response, result.status, result.body, method === 'HEAD')
         return
       }
