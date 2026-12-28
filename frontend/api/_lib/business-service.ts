@@ -1094,20 +1094,28 @@ export async function handleRpcRoute(name:string,request:RequestLike,database:Da
     if (!student || !emailVerified || !['ACTIVE','APPROVED','STUDENT'].includes(String(student.status ?? '').toUpperCase())) {
       throw new ApiError(403,'CERTIFICATE_ACCOUNT_NOT_ELIGIBLE','Your student account must be active and email-verified before certificates can be issued.')
     }
+    // Enrollment status alone is never enough: a real, submitted, passing exam attempt
+    // for this exact student, enrollment and course is required before a certificate exists.
     const issued = await database.query<QueryRow>(
-      `INSERT INTO certificates(student_id,course_id,certificate_number,verification_code,issue_date,status)
+      `INSERT INTO certificates(student_id,course_id,certificate_number,verification_code,issue_date,status,exam_attempt_id)
        SELECT e.student_id,e.course_id,
-         'CPGH-' || to_char(current_date,'YYYY') || '-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,10)),
-         'VC-' || upper(substr(md5(random()::text || e.id::text || clock_timestamp()::text),1,12)),
-         current_date,'VALID'
+         'CPGH-' || to_char(current_date,'YYYY') || '-' || upper(substr(md5(random()::text || e.id::text || passed_attempt.id::text || clock_timestamp()::text),1,10)),
+         'VC-' || upper(substr(md5(random()::text || e.id::text || passed_attempt.id::text || clock_timestamp()::text),1,12)),
+         current_date,'VALID',passed_attempt.id
        FROM enrollments e
-       LEFT JOIN course_schedules cs ON cs.id=e.schedule_id AND cs.course_id=e.course_id
+       JOIN LATERAL (
+         SELECT ea.id
+           FROM course_exam_attempts ea
+           JOIN course_exams ce ON ce.id=ea.exam_id AND ce.course_id=e.course_id AND ce.is_published=true
+          WHERE ea.enrollment_id=e.id AND ea.student_id=e.student_id
+            AND ea.passed=true AND ea.submitted_at IS NOT NULL
+          ORDER BY ea.submitted_at DESC LIMIT 1
+       ) passed_attempt ON true
        WHERE e.student_id=$1::numeric
          AND upper(COALESCE(e.status,''))='COMPLETED'
-         AND (e.schedule_id IS NULL OR cs.ends_at <= now())
          AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.student_id=e.student_id AND c.course_id=e.course_id)
        ON CONFLICT (student_id,course_id) DO NOTHING
-       RETURNING id::text AS id,student_id::text AS student_id,course_id::text AS course_id,certificate_number,verification_code,issue_date,status`,
+       RETURNING id::text AS id,student_id::text AS student_id,course_id::text AS course_id,certificate_number,verification_code,issue_date,status,exam_attempt_id::text AS exam_attempt_id`,
       [user.id])
     return {status:200,body:{data:issued,count:issued.length}}
   }
