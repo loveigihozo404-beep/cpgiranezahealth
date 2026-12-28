@@ -1049,21 +1049,18 @@ test('admission lookup and certificate verification RPCs return only approved pu
   assert.equal('file_path' in row, false)
   assert.match(certificate.calls[1].text, /certificate_templates/)
   assert.doesNotMatch(certificate.calls[1].text, /upper\\(c\\.status\\)='VALID'/)
-})
-
-test('certificate QR lookup reports revoked status rather than treating the certificate as missing', async () => {
-  const certificate = scriptedDatabase([
+  const revoked = scriptedDatabase([
     [{ attempts: 1 }], [{
       certificate_number: 'SYN-REVOKED', verification_code: 'VC-REVOKED', holder_name: 'Synthetic Holder',
       course_title: 'Synthetic Course', issue_date: '2026-01-01', status: 'REVOKED', template_config: {},
     }],
   ])
-  const result = await request('/api/rpc/verify_certificate', {
-    method: 'POST', env, ip: '203.0.113.17', getDatabase: () => certificate.database,
+  const revokedResult = await request('/api/rpc/verify_certificate', {
+    method: 'POST', env, ip: '203.0.113.17', getDatabase: () => revoked.database,
     body: { p_code: 'VC-REVOKED' },
   })
-  assert.equal(result.response.statusCode, 200)
-  assert.equal((result.json as any).data[0].status, 'REVOKED')
+  assert.equal(revokedResult.response.statusCode, 200)
+  assert.equal((revokedResult.json as any).data[0].status, 'REVOKED')
 })
 
 test('audit RPC requires an administrator and always records the authenticated actor', async () => {
