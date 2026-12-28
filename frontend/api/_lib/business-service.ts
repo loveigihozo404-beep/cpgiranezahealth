@@ -1115,9 +1115,17 @@ export async function handleRpcRoute(name:string,request:RequestLike,database:Da
     const code=typeof body.p_code==='string'?body.p_code.trim():''
     if (!code || code.length>120) throw new ApiError(422,'VALIDATION_ERROR','Enter a valid certificate number or code.')
     await consumeRateLimit(database,env,'certificate-lookup',`${code}|${request.ip || 'unknown'}`,60,900)
-    const rows=await database.query<QueryRow>(`SELECT c.certificate_number,h.name AS holder_name,co.title AS course_title,c.issue_date,c.status
-      FROM certificates c JOIN health h ON h.id=c.student_id JOIN courses co ON co.id=c.course_id
-      WHERE (c.verification_code=$1 OR c.certificate_number=$1) AND upper(c.status)='VALID' LIMIT 1`,[code])
+    const rows=await database.query<QueryRow>(`SELECT c.certificate_number,c.verification_code,h.name AS holder_name,co.title AS course_title,
+        c.issue_date,upper(c.status) AS status,COALESCE(active_template.template_config,'{}'::jsonb) AS template_config
+      FROM certificates c
+      JOIN health h ON h.id=c.student_id
+      JOIN courses co ON co.id=c.course_id
+      LEFT JOIN LATERAL (
+        SELECT template_config FROM certificate_templates
+        WHERE is_active=true AND (course_id=c.course_id OR course_id IS NULL)
+        ORDER BY (course_id IS NOT NULL) DESC,updated_at DESC LIMIT 1
+      ) active_template ON true
+      WHERE (c.verification_code=$1 OR c.certificate_number=$1) LIMIT 1`,[code])
     return {status:200,body:{data:rows}}
   }
   throw new ApiError(404,'UNKNOWN_FUNCTION','This API function is not available.')
