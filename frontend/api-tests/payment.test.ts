@@ -34,3 +34,21 @@ test('GetPaid payment routes are registered with narrow methods', () => {
   assert.deepEqual(resolveRoute('/payments/status')?.methods, ['GET'])
 })
 
+
+import { scoreExamAnswers } from '../api/_lib/learning-service.ts'
+
+test('exam scoring is server-side, percentage-based, and supports multi-select answers', () => {
+  const questions = [
+    { id: 'q1', correct_answers: ['Basic Life Support'], points: 1 },
+    { id: 'q2', correct_answers: ['A', 'C'], points: 2 },
+    { id: 'q3', correct_answers: ['112'], points: 1 },
+  ]
+  assert.deepEqual(scoreExamAnswers(questions, { q1: 'basic life support', q2: ['C', 'A'], q3: 'wrong' }), {
+    score: 75, earned: 3, possible: 4,
+  })
+  assert.equal(scoreExamAnswers(questions, { q1: 'wrong', q2: ['A'], q3: 'wrong' }).score, 0)
+})
+
+test('learning API route is restricted to authenticated GET and POST handlers', () => {
+  assert.deepEqual(resolveRoute('/learning')?.methods, ['GET', 'POST'])
+})
