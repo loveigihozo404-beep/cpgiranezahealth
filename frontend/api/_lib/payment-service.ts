@@ -51,12 +51,16 @@ export function normalizeRwandaPhone(value: unknown): { phone: string; method: '
 }
 
 function safePaymentResult(row: QueryRow): Record<string, unknown> {
+  const payload = row.provider_payload && typeof row.provider_payload === 'object'
+    ? row.provider_payload as Record<string, unknown>
+    : {}
   return {
     paymentId: String(row.id),
     status: String(row.status),
     amount: Number(row.amount),
     currency: String(row.currency ?? 'RWF'),
     reference: row.checkout_reference ?? null,
+    failureReason: typeof payload.failureReason === 'string' ? payload.failureReason : null,
   }
 }
 
@@ -200,41 +204,135 @@ export async function handlePaymentCreate(
     throw new ApiError(502, 'PAYMENT_PROVIDER_REJECTED', 'GetPaid could not start this payment. Check the phone number and try again.')
   }
 
-  const saved = await database.query<QueryRow & { id: string; status: string; amount: string; currency: string; checkout_reference: string | null }>(
+  const providerStatus = typeof providerPayload.status === 'string' ? providerPayload.status.toLowerCase() : 'pending'
+  if (!['pending', 'succeeded', 'failed'].includes(providerStatus)) {
+    throw new ApiError(502, 'PAYMENT_PROVIDER_STATUS_INVALID', 'GetPaid returned an unsupported payment status.')
+  }
+  const initialStatus = providerStatus === 'succeeded' ? 'SUCCESS' : providerStatus === 'failed' ? 'FAILED' : 'PROCESSING'
+  const failureReason = typeof providerPayload.failureReason === 'string' ? providerPayload.failureReason.slice(0, 240) : null
+  const initialSummary = {
+    id: providerId,
+    reference: providerReference,
+    status: providerStatus,
+    method: providerPayload.method,
+    amount: providerAmount,
+    currency: typeof providerPayload.currency === 'string' ? providerPayload.currency : 'RWF',
+    failureReason,
+  }
+  const saved = await database.query<QueryRow & { id: string; status: string; amount: string; currency: string; checkout_reference: string | null; provider_payload: unknown }>(
     `UPDATE course_payments
        SET provider_reference=COALESCE(provider_reference,$2),
            checkout_reference=COALESCE(checkout_reference,$3),
            provider_payload=CASE WHEN status IN ('SUCCESS','FAILED','CANCELLED','REFUNDED','EXPIRED') THEN provider_payload ELSE $4::jsonb END,
-           status=CASE WHEN status IN ('SUCCESS','FAILED','CANCELLED','REFUNDED','EXPIRED') THEN status ELSE 'PROCESSING' END,
+           status=CASE WHEN status IN ('SUCCESS','FAILED','CANCELLED','REFUNDED','EXPIRED') THEN status ELSE $5 END,
+           verified_at=CASE WHEN status IN ('SUCCESS','FAILED','CANCELLED','REFUNDED','EXPIRED') THEN verified_at WHEN $5='SUCCESS' THEN now() ELSE NULL END,
            updated_at=now()
      WHERE id=$1::uuid
-     RETURNING id::text AS id,status,amount::text AS amount,currency,checkout_reference`,
-    [paymentId, providerId, providerReference, JSON.stringify({ id: providerId, reference: providerReference, status: providerPayload.status, method: providerPayload.method, amount: providerAmount })],
+     RETURNING id::text AS id,status,amount::text AS amount,currency,checkout_reference,provider_payload`,
+    [paymentId, providerId, providerReference, JSON.stringify(initialSummary), initialStatus],
   )
   if (!saved[0]) throw new ApiError(503, 'PAYMENT_RECORD_FAILED', 'The payment was started but its reference could not be saved.')
+  if (saved[0].status === 'SUCCESS') {
+    await database.query(`UPDATE enrollments SET status='APPROVED',updated_at=now() WHERE id=$1::numeric AND status='PENDING'`, [enrollmentId])
+  }
   return {
     status: 201,
     body: {
       data: safePaymentResult(saved[0]),
-      message: 'Payment prompt sent. Approve it on your phone; course access opens after GetPaid confirms the payment.',
+      message: saved[0].status === 'SUCCESS'
+        ? 'Payment confirmed. Your enrollment is approved.'
+        : saved[0].status === 'FAILED'
+          ? failureReason || 'GetPaid declined this payment. Please try again.'
+          : 'Payment request created. In test mode, approve or reject it from the GetPaid dashboard simulator; no real phone prompt is sent.',
       network: payer.method,
     },
   }
 }
 
-export async function handlePaymentStatus(request: RequestLike, database: Database): Promise<Result> {
+export async function handlePaymentStatus(
+  request: RequestLike,
+  database: Database,
+  env: Environment,
+  fetcher: typeof fetch = fetch,
+): Promise<Result> {
   const authorization = header(request, 'authorization')
   const user = await authenticateBearer({ authorization }, database)
   const url = new URL(request.url ?? '/', 'https://carepath.invalid')
   const paymentId = url.searchParams.get('id') ?? ''
   if (!/^[0-9a-f-]{36}$/i.test(paymentId)) throw new ApiError(422, 'INVALID_PAYMENT', 'A valid payment ID is required.')
-  const rows = await database.query<QueryRow>(
-    `SELECT id::text AS id,status,amount::text AS amount,currency,checkout_reference
+  const rows = await database.query<QueryRow & {
+    id: string; status: string; amount: string; currency: string; checkout_reference: string | null;
+    provider_reference: string | null; payment_method: string; provider_payload: unknown; enrollment_id: string
+  }>(
+    `SELECT id::text AS id,status,amount::text AS amount,currency,checkout_reference,
+       provider_reference,payment_method,provider_payload,enrollment_id::text AS enrollment_id
      FROM course_payments WHERE id=$1::uuid AND student_id=$2::numeric LIMIT 1`,
     [paymentId, user.id],
   )
-  if (!rows[0]) throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'This payment could not be found.')
-  return { status: 200, body: { data: safePaymentResult(rows[0]) } }
+  const row = rows[0]
+  if (!row) throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'This payment could not be found.')
+
+  if (row.status === 'PROCESSING' && row.provider_reference) {
+    const secret = getPaidSecret(env)
+    let providerResponse: Response
+    try {
+      providerResponse = await fetcher(`https://api.getpaid.rw/api/v1/payments/${encodeURIComponent(row.provider_reference)}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
+      })
+    } catch {
+      return { status: 200, body: { data: safePaymentResult(row), providerCheck: 'temporarily_unavailable' } }
+    }
+    const provider = await providerResponse.json().catch(() => ({})) as Record<string, unknown>
+    if (providerResponse.ok) {
+      const providerId = typeof provider.id === 'string' ? provider.id : ''
+      const amount = Number(provider.amount)
+      const currency = typeof provider.currency === 'string' ? provider.currency.toUpperCase() : 'RWF'
+      const method = typeof provider.method === 'string' ? provider.method.toLowerCase() : ''
+      const metadata = provider.metadata && typeof provider.metadata === 'object' ? provider.metadata as Record<string, unknown> : {}
+      const providerStatus = typeof provider.status === 'string' ? provider.status.toLowerCase() : ''
+      const expectedMethod = row.payment_method === 'MTN_MOMO' ? ['mtn', 'mtn_momo'] : ['airtel', 'airtel_money']
+      if (
+        providerId === row.provider_reference
+        && amount === Number(row.amount)
+        && currency === 'RWF'
+        && (!method || expectedMethod.includes(method))
+        && (!metadata.coursePaymentId || metadata.coursePaymentId === paymentId)
+        && ['pending', 'succeeded', 'failed'].includes(providerStatus)
+      ) {
+        const nextStatus = providerStatus === 'succeeded' ? 'SUCCESS' : providerStatus === 'failed' ? 'FAILED' : 'PROCESSING'
+        const failureReason = typeof provider.failureReason === 'string' ? provider.failureReason.slice(0, 240) : null
+        const summary = {
+          id: providerId,
+          reference: typeof provider.reference === 'string' ? provider.reference : row.checkout_reference,
+          status: providerStatus,
+          amount,
+          currency,
+          method: method || null,
+          failureReason,
+          settledAt: typeof provider.settledAt === 'string' ? provider.settledAt : null,
+        }
+        const updated = await database.query<QueryRow>(
+          `UPDATE course_payments
+             SET status=$2,provider_payload=$3::jsonb,
+                 checkout_reference=COALESCE($4,checkout_reference),
+                 verified_at=CASE WHEN $2='SUCCESS' THEN COALESCE(verified_at,now()) ELSE NULL END,
+                 updated_at=now()
+           WHERE id=$1::uuid AND status IN ('PENDING','PROCESSING')
+           RETURNING id::text AS id,status,amount::text AS amount,currency,checkout_reference,provider_payload`,
+          [paymentId, nextStatus, JSON.stringify(summary), summary.reference],
+        )
+        if (updated[0]) {
+          Object.assign(row, updated[0])
+          if (nextStatus === 'SUCCESS') {
+            await database.query(`UPDATE enrollments SET status='APPROVED',updated_at=now() WHERE id=$1::numeric AND status='PENDING'`, [row.enrollment_id])
+          }
+        }
+      }
+    }
+  }
+  return { status: 200, body: { data: safePaymentResult(row) } }
 }
 
 export function verifyGetPaidSignature(rawBody: string | Buffer, signatureHeader: string, secret: string, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
