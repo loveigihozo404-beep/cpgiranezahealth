@@ -350,3 +350,23 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
   }
   throw new ApiError(400, 'INVALID_OPERATION', 'This admin learning operation is not supported.')
 }
+
+export async function handleCertificateTemplateRoute(request: RequestLike, database: Database): Promise<Result> {
+  const user = await authenticateBearer({ authorization: header(request, 'authorization') }, database)
+  if (user.role !== 'STUDENT') throw new ApiError(403, 'FORBIDDEN', 'Only students can view their certificate template.')
+  const url = new URL(request.url ?? '/', 'https://carepath.invalid')
+  const certificateId = url.searchParams.get('certificate_id') ?? ''
+  if (!/^\\d{1,20}$/.test(certificateId)) throw new ApiError(422, 'INVALID_CERTIFICATE', 'A valid certificate is required.')
+  const certificate = await database.query<QueryRow & { course_id: string }>(
+    `SELECT course_id::text AS course_id FROM certificates WHERE id=$1::numeric AND student_id=$2::numeric LIMIT 1`,
+    [certificateId, user.id],
+  )
+  if (!certificate[0]) throw new ApiError(404, 'CERTIFICATE_NOT_FOUND', 'This certificate is unavailable.')
+  const templates = await database.query<QueryRow>(
+    `SELECT template_config FROM certificate_templates
+      WHERE is_active=true AND (course_id=$1::numeric OR course_id IS NULL)
+      ORDER BY (course_id IS NOT NULL) DESC,updated_at DESC LIMIT 1`,
+    [certificate[0].course_id],
+  )
+  return { status: 200, body: { data: templates[0]?.template_config ?? {} } }
+}
