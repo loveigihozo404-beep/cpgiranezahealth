@@ -1349,7 +1349,7 @@ function AdminLearningContent() {
       <div className="admin-card">
         <div className="admin-card-header"><div><h3>Certificate designer</h3><p className="admin-table-muted">Design the certificate once. Every newly generated certificate for this course will use the active template.</p></div><StatusBadge status={templateActive ? 'ACTIVE' : 'DRAFT'} /></div>
         <label className="admin-field"><span>Template name</span><input value={templateName} onChange={event => setTemplateName(event.target.value)} /></label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(280px,0.9fr)', gap: 18, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 320px),1fr))', gap: 18, alignItems: 'start' }}>
           <div>
             <div className="admin-form-grid">
               <label className="admin-field"><span>Certificate heading</span><input value={templateValue('heading', 'CERTIFICATE OF COMPLETION')} onChange={event => updateTemplateField('heading', event.target.value)} /></label>
@@ -1377,7 +1377,7 @@ function AdminLearningContent() {
             </details>
             <div style={{ marginTop: 14 }}><button className="admin-btn admin-btn-primary" disabled={saving} onClick={() => { try { const config = JSON.parse(templateJson); if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('invalid'); void save('save_template', { id: templateId || undefined, name: templateName, template_config: config, is_active: templateActive }) } catch { setError('Template settings are invalid. Please correct them before saving.') } }}>Save certificate design</button></div>
           </div>
-          <div style={{ position: 'sticky', top: 12 }}>
+          <div style={{ position: 'relative' }}>
             <div style={{ fontWeight: 700, marginBottom: 8 }}>Live certificate preview</div>
             <div style={{ width: '100%', aspectRatio: templateValue('orientation', 'landscape') === 'portrait' ? '0.707' : '1.414', background: /^#[0-9a-f]{6}$/i.test(templateValue('backgroundColor', '#ffffff')) ? templateValue('backgroundColor', '#ffffff') : '#ffffff', backgroundImage: /^https?:\/\//i.test(templateValue('backgroundImageUrl', '')) ? 'url("' + templateValue('backgroundImageUrl', '') + '")' : undefined, backgroundSize: 'cover', backgroundPosition: 'center', border: (templateValue('borderStyle', 'double') === 'double' ? '5px double ' : templateValue('borderStyle', 'double') === 'dashed' ? '2px dashed ' : '2px solid ') + (/^#[0-9a-f]{6}$/i.test(templateValue('borderColor', '#0879b9')) ? templateValue('borderColor', '#0879b9') : '#0879b9'), padding: '5%', color: '#172033', boxShadow: '0 5px 20px rgba(0,0,0,.12)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'center', overflow: 'hidden' }}>
               <div>
