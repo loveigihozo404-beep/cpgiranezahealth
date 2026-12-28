@@ -2756,171 +2756,153 @@ async function downloadCertificatePdf(info: { student: string; course: string; n
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Your browser could not prepare the certificate PDF.')
-  const safeColor = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
-  const primary = safeColor(template.primaryColor, '#0879b9')
-  const background = safeColor(template.backgroundColor, '#ffffff')
-  const border = safeColor(template.borderColor, primary)
-  const borderStyle = ['solid','double','dashed'].includes(String(template.borderStyle)) ? String(template.borderStyle) : 'double'
-  const textValue = (key: string, fallback: string) => typeof template[key] === 'string' && String(template[key]).trim() ? String(template[key]).trim() : fallback
+  const color = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+  const primary = color(template.primaryColor, '#0879b9')
+  const background = color(template.backgroundColor, '#ffffff')
+  const border = color(template.borderColor, primary)
+  const text = (key: string, fallback: string) => typeof template[key] === 'string' && String(template[key]).trim() ? String(template[key]).trim() : fallback
   const loadImage = async (url: string): Promise<HTMLImageElement | null> => {
     if (!/^https?:\/\//i.test(url)) return null
-    return new Promise(resolve => {
-      const image = new Image()
-      image.crossOrigin = 'anonymous'
-      image.onload = () => resolve(image)
-      image.onerror = () => resolve(null)
-      image.src = url
-    })
+    return new Promise(resolve => { const image = new Image(); image.crossOrigin = 'anonymous'; image.onload = () => resolve(image); image.onerror = () => resolve(null); image.src = url })
   }
+  const wrap = (value: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number) => {
+    const lines: string[] = []
+    let line = ''
+    for (const word of value.trim().split(/\s+/).filter(Boolean)) {
+      const candidate = line ? line + ' ' + word : word
+      if (ctx.measureText(candidate).width > maxWidth && line) { lines.push(line); line = word } else line = candidate
+    }
+    if (line) lines.push(line)
+    lines.slice(0, maxLines).forEach((lineText, index) => ctx.fillText(lineText, x, y + index * lineHeight, maxWidth))
+    return Math.min(lines.length, maxLines) * lineHeight
+  }
+
   ctx.fillStyle = background
   ctx.fillRect(0, 0, width, height)
-  const backgroundImage = await loadImage(textValue('backgroundImageUrl', ''))
-  if (backgroundImage) {
-    ctx.save()
-    ctx.globalAlpha = 0.18
-    const scale = Math.max(width / backgroundImage.width, height / backgroundImage.height)
-    const w = backgroundImage.width * scale, h = backgroundImage.height * scale
-    ctx.drawImage(backgroundImage, (width-w)/2, (height-h)/2, w, h)
-    ctx.restore()
-  }
   const margin = Math.round(width * 0.035)
+  const left = margin + 80
+  const right = width - margin - 80
+  const qrSize = Math.round(Math.min(height * 0.205, width * (portrait ? 0.19 : 0.145)))
+  const qrX = right - qrSize
+  const qrY = Math.round(height * 0.57)
+  const contentRight = qrX - 115
+  const contentWidth = contentRight - left
+  const center = left + contentWidth / 2
+
   ctx.strokeStyle = border
-  ctx.lineWidth = 22
-  ctx.strokeRect(margin, margin, width-margin*2, height-margin*2)
-  if (borderStyle === 'double') {
-    ctx.lineWidth = 7
-    ctx.strokeRect(margin+22, margin+22, width-(margin+22)*2, height-(margin+22)*2)
-  } else if (borderStyle === 'dashed') {
-    ctx.setLineDash([28,18])
-    ctx.lineWidth = 10
-    ctx.strokeRect(margin+20, margin+20, width-(margin+20)*2, height-(margin+20)*2)
-    ctx.setLineDash([])
+  ctx.lineWidth = 12
+  ctx.strokeRect(margin, margin, width - margin * 2, height - margin * 2)
+  if (template.borderStyle === 'double') { ctx.lineWidth = 4; ctx.strokeRect(margin + 24, margin + 24, width - (margin + 24) * 2, height - (margin + 24) * 2) }
+  ctx.fillStyle = primary
+  ctx.fillRect(left, margin + 34, width - margin * 2 - 160, 16)
+
+  const brand = text('brandName', 'Carepath International Health Academy')
+  const logo = await loadImage(text('logoUrl', 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png'))
+  const headerY = margin + 160
+  if (logo) {
+    const scale = Math.min(contentWidth * 0.19 / logo.width, height * 0.105 / logo.height)
+    ctx.drawImage(logo, left + 18, headerY - logo.height * scale / 2, logo.width * scale, logo.height * scale)
   }
-  const heading = textValue('heading','BASIC LIFE SUPPORT')
-  const brand = textValue('brandName','Carepath International Health Academy')
-  const intro = textValue('introText','This is to certify that')
-  const completion = textValue('completionText','has successfully completed the required learning and skills assessments for')
-  const footer = textValue('footerText','Scan this QR code to verify this certificate.')
-  const director = textValue('directorName','')
-  const signatureTitle = textValue('signatureTitle','Director')
-  const city = textValue('cityCountry','Kigali, Rwanda')
-  const provider = textValue('providerLabel','BLS Provider')
-  const logo = await loadImage(textValue('logoUrl','https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png'))
-  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=2&data=' + encodeURIComponent(window.location.origin + '/verify-certificate?code=' + info.code)
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#334155'
+  ctx.font = 'bold ' + Math.round(width * 0.012) + 'px Arial'
+  ctx.fillText(brand, left + contentWidth * 0.22, headerY - 8, contentWidth * 0.70)
+  ctx.fillStyle = '#64748b'
+  ctx.font = Math.round(width * 0.008) + 'px Arial'
+  ctx.fillText(text('cityCountry', 'Kigali, Rwanda'), left + contentWidth * 0.22, headerY + height * 0.027, contentWidth * 0.70)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = '#475569'
+  ctx.font = 'bold ' + Math.round(width * 0.008) + 'px Arial'
+  ctx.fillText('CERTIFICATE NO. ' + info.number, right, headerY)
+
+  let y = height * 0.255
+  ctx.textAlign = 'center'
+  ctx.fillStyle = primary
+  ctx.font = 'bold ' + Math.round(width * 0.025) + 'px Arial'
+  ctx.fillText(text('heading', 'CERTIFICATE OF COMPLETION'), center, y, contentWidth - 80)
+  y += height * 0.085
+  ctx.fillStyle = '#475569'
+  ctx.font = Math.round(width * 0.012) + 'px Arial'
+  ctx.fillText(text('introText', 'This is to certify that'), center, y, contentWidth - 80)
+  y += height * 0.075
+  ctx.fillStyle = '#111827'
+  ctx.font = 'bold ' + Math.round(width * 0.037) + 'px Arial'
+  wrap(info.student, center, y, contentWidth - 100, height * 0.052, 2)
+  y += height * 0.105
+  ctx.fillStyle = '#475569'
+  ctx.font = Math.round(width * 0.011) + 'px Arial'
+  y += wrap(text('completionText', 'has successfully completed the required learning and skills assessments for'), center, y, contentWidth - 120, height * 0.027, 3) + height * 0.035
+  ctx.fillStyle = primary
+  ctx.font = 'bold ' + Math.round(width * 0.025) + 'px Arial'
+  wrap(info.course, center, y, contentWidth - 100, height * 0.04, 2)
+
+  const detailsY = height * 0.70
+  ctx.strokeStyle = '#dbe4ec'
+  ctx.lineWidth = 3
+  ctx.beginPath(); ctx.moveTo(left + 70, detailsY - 52); ctx.lineTo(contentRight - 70, detailsY - 52); ctx.stroke()
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#64748b'
+  ctx.font = 'bold ' + Math.round(width * 0.008) + 'px Arial'
+  ctx.fillText('DATE OF ISSUE', left + 110, detailsY)
+  ctx.fillText('STATUS', center + 100, detailsY)
+  ctx.fillStyle = '#1f2937'
+  ctx.font = Math.round(width * 0.010) + 'px Arial'
+  ctx.fillText(formatDate(info.date), left + 110, detailsY + height * 0.035)
+  ctx.fillText('VALID', center + 100, detailsY + height * 0.035)
+
+  const signatureY = height - margin - height * 0.105
+  ctx.strokeStyle = '#64748b'
+  ctx.lineWidth = 2
+  ctx.beginPath(); ctx.moveTo(left + 110, signatureY - 45); ctx.lineTo(left + contentWidth * 0.40, signatureY - 45); ctx.stroke()
+  if (text('directorName', '')) {
+    ctx.fillStyle = '#1f2937'; ctx.font = 'bold ' + Math.round(width * 0.010) + 'px Arial'; ctx.fillText(text('directorName', ''), left + 110, signatureY)
+    ctx.fillStyle = '#64748b'; ctx.font = Math.round(width * 0.008) + 'px Arial'; ctx.fillText(text('signatureTitle', 'Director'), left + 110, signatureY + height * 0.027)
+  }
+
+  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=2&data=' + encodeURIComponent(window.location.origin + '/verify-certificate?code=' + info.code)
   const qrResponse = await fetch(qrUrl, { mode: 'cors' })
   if (!qrResponse.ok) throw new Error('The certificate QR code could not be generated. Please try again.')
-  const qrBlob = await qrResponse.blob()
-  const qrImage = await createImageBitmap(qrBlob)
-  ctx.fillStyle = primary
-  ctx.fillRect(margin+10, margin+10, width-(margin+10)*2, Math.round(height*0.105))
+  const qrImage = await createImageBitmap(await qrResponse.blob())
   ctx.fillStyle = '#ffffff'
-  ctx.textAlign = 'center'
-  ctx.font = 'bold ' + Math.round(width*0.022) + 'px Arial'
-  ctx.fillText(heading, width/2, margin + Math.round(height*0.072), width-margin*4)
-  let y = margin + Math.round(height*0.19)
-  ctx.textAlign = 'left'
-  ctx.fillStyle = primary
-  ctx.font = 'bold ' + Math.round(width*0.025) + 'px Arial'
-  ctx.fillText(provider, margin+100, y)
-  if (logo) {
-    const maxW = Math.round(width*0.16), maxH = Math.round(height*0.12)
-    const scale = Math.min(maxW/logo.width,maxH/logo.height)
-    const lw=logo.width*scale, lh=logo.height*scale
-    ctx.drawImage(logo,width-margin-120-lw,y-lh/2,lw,lh)
-  }
-  ctx.textAlign='right'
-  ctx.fillStyle='#374151'
-  ctx.font=Math.round(width*0.009)+'px Arial'
-  ctx.fillText(brand,width-margin-110,y+Math.round(height*0.035),Math.round(width*0.48))
-  ctx.fillText(city,width-margin-110,y+Math.round(height*0.06),Math.round(width*0.48))
-  y += Math.round(height*0.09)
-  ctx.textAlign='center'
-  ctx.fillStyle='#475569'
-  ctx.font=Math.round(width*0.009)+'px Arial'
-  ctx.fillText('Certificate No. '+info.number,width/2,y)
-  y += Math.round(height*0.085)
-  ctx.fillStyle='#172033'
-  ctx.font=Math.round(width*0.013)+'px Arial'
-  ctx.fillText(intro,width/2,y)
-  y += Math.round(height*0.075)
-  ctx.fillStyle='#101827'
-  ctx.font='bold '+Math.round(width*0.038)+'px Arial'
-  ctx.fillText(info.student,width/2,y,width-margin*4)
-  y += Math.round(height*0.075)
-  ctx.fillStyle='#374151'
-  ctx.font=Math.round(width*0.012)+'px Arial'
-  ctx.fillText(completion,width/2,y,width-margin*4)
-  y += Math.round(height*0.08)
-  ctx.fillStyle='#07549a'
-  ctx.font='bold '+Math.round(width*0.026)+'px Arial'
-  ctx.fillText(info.course,width/2,y,width-margin*4)
-  y += Math.round(height*0.105)
-  const detailY=y
-  ctx.fillStyle='#07549a'
-  ctx.font='bold '+Math.round(width*0.011)+'px Arial'
-  ctx.fillText('ISSUE DATE',width*0.28,detailY)
-  ctx.fillText('CERTIFICATE STATUS',width*0.72,detailY)
-  ctx.fillStyle='#374151'
-  ctx.font=Math.round(width*0.01)+'px Arial'
-  ctx.fillText(formatDate(info.date),width*0.28,detailY+Math.round(height*0.035))
-  ctx.fillText('VALID · AUTHENTIC',width*0.72,detailY+Math.round(height*0.035))
-  if (director) {
-    ctx.fillStyle='#07549a'
-    ctx.font='bold '+Math.round(width*0.011)+'px Arial'
-    ctx.fillText(signatureTitle,width/2,detailY+Math.round(height*0.095))
-    ctx.fillStyle='#374151'
-    ctx.font=Math.round(width*0.012)+'px Arial'
-    ctx.fillText(director,width/2,detailY+Math.round(height*0.13))
-  }
-  const qrSize=Math.round(height*0.19), qrX=(width-qrSize)/2, qrY=height-margin-qrSize-Math.round(height*0.09)
-  ctx.drawImage(qrImage,qrX,qrY,qrSize,qrSize)
-  ctx.fillStyle='#07549a'
-  ctx.font='bold '+Math.round(width*0.009)+'px Arial'
-  ctx.fillText('SCAN TO VERIFY CERTIFICATE',width/2,qrY+qrSize+Math.round(height*0.025))
-  ctx.fillStyle='#475569'
-  ctx.font=Math.round(width*0.007)+'px Arial'
-  ctx.fillText(footer,width/2,qrY+qrSize+Math.round(height*0.055),width-margin*4)
+  ctx.fillRect(qrX - 34, qrY - 34, qrSize + 68, qrSize + 118)
+  ctx.strokeStyle = '#dbe4ec'; ctx.lineWidth = 3; ctx.strokeRect(qrX - 34, qrY - 34, qrSize + 68, qrSize + 118)
+  ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize)
+  ctx.textAlign = 'center'; ctx.fillStyle = primary; ctx.font = 'bold ' + Math.round(width * 0.0075) + 'px Arial'
+  ctx.fillText('SCAN TO VERIFY', qrX + qrSize / 2, qrY + qrSize + 55, qrSize + 30)
   qrImage.close()
-  const jpegBlob = await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not render the certificate PDF.')),'image/jpeg',0.94))
+
+  const jpegBlob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not render the certificate PDF.')), 'image/jpeg', 0.96))
   const jpeg = new Uint8Array(await jpegBlob.arrayBuffer())
-  const encoder = new TextEncoder()
-  const chunks: Uint8Array[]=[]
-  const offsets=[0]
-  let length=0
-  const append=(part:Uint8Array)=>{chunks.push(part);length+=part.length}
-  const addObject=(id:number,body:string,stream?:Uint8Array)=>{
-    offsets[id]=length
-    append(encoder.encode(id+' 0 obj\n'+body+(stream?'\nstream\n':'')))
-    if(stream)append(stream)
-    append(encoder.encode((stream?'\nendstream\n':'')+'endobj\n'))
+  const encoder = new TextEncoder(), chunks: Uint8Array[] = [], offsets = [0]
+  let length = 0
+  const append = (part: Uint8Array) => { chunks.push(part); length += part.length }
+  const addObject = (id: number, body: string, stream?: Uint8Array) => {
+    offsets[id] = length; append(encoder.encode(id + ' 0 obj\n' + body + (stream ? '\nstream\n' : '')))
+    if (stream) append(stream)
+    append(encoder.encode((stream ? '\nendstream\n' : '') + 'endobj\n'))
   }
   append(encoder.encode('%PDF-1.4\n'))
-  addObject(1,'<< /Type /Catalog /Pages 2 0 R >>')
-  addObject(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
-  const pageW=portrait?595.28:841.89, pageH=portrait?841.89:595.28
-  addObject(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageW+' '+pageH+'] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>')
-  const content=encoder.encode('q\n'+pageW+' 0 0 '+pageH+' 0 0 cm\n/Im0 Do\nQ\n')
-  addObject(4,'<< /Length '+content.length+' >>',content)
-  addObject(5,'<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>',jpeg)
-  const xref=length
-  let xrefText='xref\n0 6\n0000000000 65535 f \n'
-  for(let id=1;id<=5;id++)xrefText+=String(offsets[id]).padStart(10,'0')+' 00000 n \n'
-  append(encoder.encode(xrefText+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF'))
-  const total=chunks.reduce((sum,chunk)=>sum+chunk.length,0)
-  const pdfBytes=new Uint8Array(total)
-  let offset=0
-  for(const chunk of chunks){pdfBytes.set(chunk,offset);offset+=chunk.length}
-  const pdfBlob=new Blob([pdfBytes],{type:'application/pdf'})
-  const objectUrl=URL.createObjectURL(pdfBlob)
-  const link=document.createElement('a')
-  link.href=objectUrl
-  link.download='Carepath_Certificate_'+info.number.replace(/[^A-Za-z0-9_-]/g,'_')+'.pdf'
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000)
+  addObject(1, '<< /Type /Catalog /Pages 2 0 R >>')
+  addObject(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+  const pageW = portrait ? 595.28 : 841.89, pageH = portrait ? 841.89 : 595.28
+  addObject(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>')
+  const stream = encoder.encode('q\n' + pageW + ' 0 0 ' + pageH + ' 0 0 cm\n/Im0 Do\nQ\n')
+  addObject(4, '<< /Length ' + stream.length + ' >>', stream)
+  addObject(5, '<< /Type /XObject /Subtype /Image /Width ' + width + ' /Height ' + height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>', jpeg)
+  const xref = length
+  let xrefText = 'xref\n0 6\n0000000000 65535 f \n'
+  for (let id = 1; id <= 5; id++) xrefText += String(offsets[id]).padStart(10, '0') + ' 00000 n \n'
+  append(encoder.encode(xrefText + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'))
+  const pdfBytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0))
+  let offset = 0
+  for (const chunk of chunks) { pdfBytes.set(chunk, offset); offset += chunk.length }
+  const objectUrl = URL.createObjectURL(new Blob([pdfBytes], { type: 'application/pdf' }))
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = 'Carepath_Certificate_' + info.number.replace(/[^A-Za-z0-9_-]/g, '_') + '.pdf'
+  document.body.appendChild(link); link.click(); link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000)
 }
-
 async function downloadIssuedCertificate(code: string): Promise<void> {
   if (!apiClient) throw new Error('Certificate service is unavailable.')
   const { data, error } = await apiClient.rpc('verify_certificate', { p_code: code })
