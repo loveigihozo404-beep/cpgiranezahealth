@@ -238,3 +238,115 @@ export async function handleAdminPaymentsRoute(request: RequestLike, database: D
   )
   return { status: 200, body: { data: rows } }
 }
+
+function boundedText(value: unknown, label: string, max: number, required = false): string {
+  if (typeof value !== 'string') throw new ApiError(422, 'VALIDATION_ERROR', `${label} is required.`)
+  const text = value.trim()
+  if ((required && !text) || text.length > max) throw new ApiError(422, 'VALIDATION_ERROR', `${label} is invalid.`)
+  return text
+}
+function jsonArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value) || value.length > 100) throw new ApiError(422, 'VALIDATION_ERROR', `${label} must be a list.`)
+  return value
+}
+export async function handleAdminLearningRoute(request: RequestLike, database: Database): Promise<Result> {
+  const user = await authenticateBearer({ authorization: header(request, 'authorization') }, database)
+  if (user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Administrator access is required.')
+  const url = new URL(request.url ?? '/', 'https://carepath.invalid')
+  if ((request.method ?? 'GET').toUpperCase() === 'GET') {
+    const courseId = url.searchParams.get('course_id') ?? ''
+    if (!/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
+    const [lessons, exams, templates] = await Promise.all([
+      database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,title,description,content_type,content,sort_order,is_published FROM course_lessons WHERE course_id=$1::numeric ORDER BY sort_order,created_at`, [courseId]),
+      database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,title,instructions,pass_mark,duration_minutes,max_attempts,is_published FROM course_exams WHERE course_id=$1::numeric ORDER BY created_at DESC`, [courseId]),
+      database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,name,version,template_config,is_active,updated_at FROM certificate_templates WHERE course_id=$1::numeric OR course_id IS NULL ORDER BY is_active DESC,updated_at DESC`, [courseId]),
+    ])
+    const examIds = exams.map(row => String(row.id))
+    let questions: QueryRow[] = []
+    if (examIds.length) questions = await database.query<QueryRow>(`SELECT id::text AS id,exam_id::text AS exam_id,question,question_type,options,correct_answers,points,sort_order FROM course_exam_questions WHERE exam_id=ANY($1::uuid[]) ORDER BY sort_order,created_at`, [examIds])
+    return { status: 200, body: { data: { lessons, exams, questions, templates } } }
+  }
+  const body = requireJsonObject(request.body)
+  const operation = boundedText(body.operation, 'Operation', 40, true)
+  if (operation === 'save_lesson') {
+    const courseId = typeof body.course_id === 'string' || typeof body.course_id === 'number' ? String(body.course_id) : ''
+    if (!/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
+    const title = boundedText(body.title, 'Lesson title', 220, true)
+    const description = boundedText(body.description ?? '', 'Lesson description', 4000)
+    const content = boundedText(body.content ?? '', 'Lesson content', 500000)
+    const contentType = boundedText(body.content_type ?? 'TEXT', 'Lesson type', 20, true).toUpperCase()
+    if (!['TEXT','VIDEO','PDF','FILE','LINK'].includes(contentType)) throw new ApiError(422, 'VALIDATION_ERROR', 'Choose a supported lesson type.')
+    const sortOrder = Number(body.sort_order ?? 0)
+    if (!Number.isSafeInteger(sortOrder) || sortOrder < 0) throw new ApiError(422, 'VALIDATION_ERROR', 'Lesson order must be a non-negative integer.')
+    const published = body.is_published === true
+    const id = typeof body.id === 'string' ? body.id : ''
+    if (id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(422, 'INVALID_LESSON', 'Lesson identifier is invalid.')
+      const rows = await database.query<QueryRow>(`UPDATE course_lessons SET title=$3,description=$4,content_type=$5,content=$6,sort_order=$7,is_published=$8,updated_at=now() WHERE id=$1::uuid AND course_id=$2::numeric RETURNING id::text AS id`, [id,courseId,title,description,contentType,content,sortOrder,published])
+      if (!rows[0]) throw new ApiError(404, 'LESSON_NOT_FOUND', 'Lesson not found for this course.')
+      return { status: 200, body: { data: rows[0] } }
+    }
+    const rows = await database.query<QueryRow>(`INSERT INTO course_lessons(course_id,title,description,content_type,content,sort_order,is_published) VALUES($1::numeric,$2,$3,$4,$5,$6,$7) RETURNING id::text AS id`, [courseId,title,description,contentType,content,sortOrder,published])
+    return { status: 201, body: { data: rows[0] } }
+  }
+  if (operation === 'save_exam') {
+    const courseId = typeof body.course_id === 'string' || typeof body.course_id === 'number' ? String(body.course_id) : ''
+    if (!/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
+    const title = boundedText(body.title, 'Exam title', 220, true)
+    const instructions = boundedText(body.instructions ?? '', 'Exam instructions', 4000)
+    const passMark = Number(body.pass_mark ?? 70), duration = body.duration_minutes == null || body.duration_minutes === '' ? null : Number(body.duration_minutes), maxAttempts = Number(body.max_attempts ?? 1)
+    if (!Number.isFinite(passMark) || passMark < 0 || passMark > 100 || (duration !== null && (!Number.isInteger(duration) || duration < 1 || duration > 600)) || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) throw new ApiError(422, 'VALIDATION_ERROR', 'Exam pass mark, duration or attempts are invalid.')
+    const published = body.is_published === true
+    const id = typeof body.id === 'string' ? body.id : ''
+    if (id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(422, 'INVALID_EXAM', 'Exam identifier is invalid.')
+      const rows = await database.query<QueryRow>(`UPDATE course_exams SET title=$3,instructions=$4,pass_mark=$5,duration_minutes=$6,max_attempts=$7,is_published=$8,updated_at=now() WHERE id=$1::uuid AND course_id=$2::numeric RETURNING id::text AS id`, [id,courseId,title,instructions,passMark,duration,maxAttempts,published])
+      if (!rows[0]) throw new ApiError(404, 'EXAM_NOT_FOUND', 'Exam not found for this course.')
+      return { status: 200, body: { data: rows[0] } }
+    }
+    const rows = await database.query<QueryRow>(`INSERT INTO course_exams(course_id,title,instructions,pass_mark,duration_minutes,max_attempts,is_published) VALUES($1::numeric,$2,$3,$4,$5,$6,$7) RETURNING id::text AS id`, [courseId,title,instructions,passMark,duration,maxAttempts,published])
+    return { status: 201, body: { data: rows[0] } }
+  }
+  if (operation === 'save_question') {
+    const examId = typeof body.exam_id === 'string' ? body.exam_id : ''
+    if (!/^[0-9a-f-]{36}$/i.test(examId)) throw new ApiError(422, 'INVALID_EXAM', 'Choose a valid exam.')
+    const question = boundedText(body.question, 'Question', 3000, true)
+    const type = boundedText(body.question_type ?? 'SINGLE_CHOICE', 'Question type', 20, true).toUpperCase()
+    if (!['SINGLE_CHOICE','MULTIPLE_CHOICE','TRUE_FALSE'].includes(type)) throw new ApiError(422, 'VALIDATION_ERROR', 'Question type is invalid.')
+    const options = jsonArray(body.options, 'Options').map(value => boundedText(value, 'Option', 500, true))
+    const correct = jsonArray(body.correct_answers, 'Correct answers').map(value => boundedText(value, 'Correct answer', 500, true))
+    const points = Number(body.points ?? 1), sortOrder = Number(body.sort_order ?? 0)
+    if (!options.length || !correct.length || correct.some(value => !options.includes(value)) || !Number.isFinite(points) || points <= 0 || points > 100 || !Number.isSafeInteger(sortOrder) || sortOrder < 0) throw new ApiError(422, 'VALIDATION_ERROR', 'Question options, correct answers, points or order are invalid.')
+    const exam = await database.query<QueryRow>(`SELECT id FROM course_exams WHERE id=$1::uuid LIMIT 1`, [examId])
+    if (!exam[0]) throw new ApiError(404, 'EXAM_NOT_FOUND', 'Exam not found.')
+    const id = typeof body.id === 'string' ? body.id : ''
+    if (id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(422, 'INVALID_QUESTION', 'Question identifier is invalid.')
+      const rows = await database.query<QueryRow>(`UPDATE course_exam_questions SET question=$3,question_type=$4,options=$5::jsonb,correct_answers=$6::jsonb,points=$7,sort_order=$8 WHERE id=$1::uuid AND exam_id=$2::uuid RETURNING id::text AS id`, [id,examId,question,type,JSON.stringify(options),JSON.stringify(correct),points,sortOrder])
+      if (!rows[0]) throw new ApiError(404, 'QUESTION_NOT_FOUND', 'Question not found for this exam.')
+      return { status: 200, body: { data: rows[0] } }
+    }
+    const rows = await database.query<QueryRow>(`INSERT INTO course_exam_questions(exam_id,question,question_type,options,correct_answers,points,sort_order) VALUES($1::uuid,$2,$3,$4::jsonb,$5::jsonb,$6,$7) RETURNING id::text AS id`, [examId,question,type,JSON.stringify(options),JSON.stringify(correct),points,sortOrder])
+    return { status: 201, body: { data: rows[0] } }
+  }
+  if (operation === 'save_template') {
+    const name = boundedText(body.name, 'Template name', 180, true)
+    if (!body.template_config || typeof body.template_config !== 'object' || Array.isArray(body.template_config)) throw new ApiError(422, 'VALIDATION_ERROR', 'Template configuration must be an object.')
+    const courseId = body.course_id == null || body.course_id === '' ? null : String(body.course_id)
+    if (courseId !== null && !/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Template course is invalid.')
+    const configText = JSON.stringify(body.template_config)
+    if (configText.length > 20000) throw new ApiError(422, 'VALIDATION_ERROR', 'Template configuration is too large.')
+    const id = typeof body.id === 'string' ? body.id : ''
+    const active = body.is_active === true
+    if (active) await database.query(`UPDATE certificate_templates SET is_active=false,updated_at=now() WHERE course_id IS NOT DISTINCT FROM $1::numeric`, [courseId])
+    if (id) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(422, 'INVALID_TEMPLATE', 'Template identifier is invalid.')
+      const rows = await database.query<QueryRow>(`UPDATE certificate_templates SET name=$2,template_config=$3::jsonb,is_active=$4,updated_at=now() WHERE id=$1::uuid AND (course_id IS NOT DISTINCT FROM $5::numeric) RETURNING id::text AS id`, [id,name,configText,active,courseId])
+      if (!rows[0]) throw new ApiError(404, 'TEMPLATE_NOT_FOUND', 'Certificate template not found.')
+      return { status: 200, body: { data: rows[0] } }
+    }
+    const rows = await database.query<QueryRow>(`INSERT INTO certificate_templates(course_id,name,template_config,is_active,created_by) VALUES($1::numeric,$2,$3::jsonb,$4,$5::numeric) RETURNING id::text AS id`, [courseId,name,configText,active,user.id])
+    return { status: 201, body: { data: rows[0] } }
+  }
+  throw new ApiError(400, 'INVALID_OPERATION', 'This admin learning operation is not supported.')
+}
