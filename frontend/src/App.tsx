@@ -178,7 +178,7 @@ function SiteLayout() {
       <ThemeToggle />
       <button className="icon-button menu-button" aria-label="Toggle navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
     </div></header>}
-    <main><Routes><Route path="/" element={<HomeEmergency />} /><Route path="/about" element={<About />} /><Route path="/vision" element={<InfoPage eyebrow="Our direction" title="A healthier future is built through capable people." text="We are shaping a culture where practical competence and compassionate care grow together." />} /><Route path="/values" element={<InfoPage eyebrow="What guides us" title="Care with clarity. Learning with purpose." text="Respect, safety, accountability and community impact guide every learning experience." />} /><Route path="/courses" element={<Courses />} /><Route path="/courses/:slug" element={<CourseDetail />} /><Route path="/home-care" element={<HomeCare />} /><Route path="/careers" element={<Careers />} /><Route path="/careers/:slug" element={<JobDetail />} /><Route path="/news" element={<News />} /><Route path="/news/:slug" element={<Article />} /><Route path="/gallery" element={<Gallery />} /><Route path="/contact" element={<Contact />} /><Route path="/faq" element={<FAQ />} /><Route path="/partnership" element={<Partnership />} /><Route path="/verify-certificate" element={<VerifyCertificate />} /><Route path="/admissions" element={<AdmissionsLanding />} /><Route path="/admissions/undergraduate" element={<AdmissionsUndergraduate />} /><Route path="/admissions/postgraduate" element={<AdmissionsPostgraduate />} /><Route path="/admissions/entry-requirements" element={<AdmissionsEntryRequirements />} /><Route path="/admissions/how-to-apply" element={<AdmissionsHowToApply />} /><Route path="/admissions/important-dates" element={<AdmissionsImportantDates />} /><Route path="/admissions/faq" element={<AdmissionsFAQPage />} /><Route path="/admissions/apply" element={<AdmissionsApply />} /><Route path="/admissions/status" element={<AdmissionsStatus />} /><Route path="/login" element={<AuthFlow mode="login" />} /><Route path="/register" element={<AuthFlow mode="register" />} /><Route path="/forgot-password" element={<AuthFlow mode="forgot" />} /><Route path="/reset-password" element={<ResetPassword />} /><Route path="/verify-email" element={<VerifyEmail />} /><Route path="/dashboard/*" element={<Dashboard />} /><Route path="/admin" element={<Admin />} /><Route path="*" element={<NotFound />} /></Routes></main>
+    <main><Routes><Route path="/" element={<HomeEmergency />} /><Route path="/about" element={<About />} /><Route path="/vision" element={<InfoPage eyebrow="Our direction" title="A healthier future is built through capable people." text="We are shaping a culture where practical competence and compassionate care grow together." />} /><Route path="/values" element={<InfoPage eyebrow="What guides us" title="Care with clarity. Learning with purpose." text="Respect, safety, accountability and community impact guide every learning experience." />} /><Route path="/courses" element={<Courses />} /><Route path="/courses/:slug" element={<CourseDetail />} /><Route path="/checkout" element={<CourseCheckout />} /><Route path="/home-care" element={<HomeCare />} /><Route path="/careers" element={<Careers />} /><Route path="/careers/:slug" element={<JobDetail />} /><Route path="/news" element={<News />} /><Route path="/news/:slug" element={<Article />} /><Route path="/gallery" element={<Gallery />} /><Route path="/contact" element={<Contact />} /><Route path="/faq" element={<FAQ />} /><Route path="/partnership" element={<Partnership />} /><Route path="/verify-certificate" element={<VerifyCertificate />} /><Route path="/admissions" element={<AdmissionsLanding />} /><Route path="/admissions/undergraduate" element={<AdmissionsUndergraduate />} /><Route path="/admissions/postgraduate" element={<AdmissionsPostgraduate />} /><Route path="/admissions/entry-requirements" element={<AdmissionsEntryRequirements />} /><Route path="/admissions/how-to-apply" element={<AdmissionsHowToApply />} /><Route path="/admissions/important-dates" element={<AdmissionsImportantDates />} /><Route path="/admissions/faq" element={<AdmissionsFAQPage />} /><Route path="/admissions/apply" element={<AdmissionsApply />} /><Route path="/admissions/status" element={<AdmissionsStatus />} /><Route path="/login" element={<AuthFlow mode="login" />} /><Route path="/register" element={<AuthFlow mode="register" />} /><Route path="/forgot-password" element={<AuthFlow mode="forgot" />} /><Route path="/reset-password" element={<ResetPassword />} /><Route path="/verify-email" element={<VerifyEmail />} /><Route path="/dashboard/*" element={<Dashboard />} /><Route path="/admin" element={<Admin />} /><Route path="*" element={<NotFound />} /></Routes></main>
     <SocialLinks /><Footer />
     <AiAssistant />
   </div>
@@ -303,7 +303,7 @@ function CourseCard({ course }: { course: Course }) {
     }
   }
 
-  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/courses/${course.slug}`}>View program <ArrowRight size={15} /></Link><button type="button" className="button button-primary course-download-button" disabled={downloading} onClick={downloadCourse} title={material?.available ? 'Download the official course material' : 'Download a PDF overview of this course'}><Download size={15} /> {downloading ? 'Preparing...' : material?.available ? 'Download Course' : 'Download Overview PDF'}</button></div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
+  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/checkout?course=${encodeURIComponent(course.slug)}`}>View program <ArrowRight size={15} /></Link><button type="button" className="button button-primary course-download-button" disabled={downloading} onClick={downloadCourse} title={material?.available ? 'Download the official course material' : 'Download a PDF overview of this course'}><Download size={15} /> {downloading ? 'Preparing...' : material?.available ? 'Download Course' : 'Download Overview PDF'}</button></div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
 }
 function About() { const about = useSiteContent('content.about', ABOUT_DEFAULTS); return <><InfoPage eyebrow={about.eyebrow} title={about.title} text={about.text} image={about.image || undefined} values={about.values} />{(about.mission || about.vision) && <section className="section"><div className="container"><div className="about-mv-grid">{about.mission && <article className="about-mv-card"><span className="about-mv-icon"><Compass size={24} /></span><h3>Our mission</h3><p>{about.mission}</p></article>}{about.vision && <article className="about-mv-card"><span className="about-mv-icon"><Target size={24} /></span><h3>Our vision</h3><p>{about.vision}</p></article>}</div></div></section>}{about.leadership.length > 0 && <section className="section soft"><div className="container"><div className="section-heading"><div><div className="eyebrow">Leadership &amp; team</div><h2>The people guiding our care.</h2></div></div><div className="leadership-grid">{about.leadership.map((person, index) => <article className="leadership-card" key={`${person.name}-${index}`}>{person.image ? <img className="leadership-photo" src={person.image} alt={`Portrait of ${person.name}`} loading="lazy" /> : <span className="leadership-avatar"><UserRound size={22} /></span>}<strong>{person.name}</strong><small>{person.role}</small></article>)}</div></div></section>}</> }
 function InfoPage({ eyebrow, title, text, image, values }: { eyebrow: string; title: string; text: string; image?: string; values?: Array<{ title: string; text: string }> }) { const valueIcons = [Stethoscope, HeartPulse, Award]; const items = values && values.length ? values : [{ title: 'Practical excellence', text: 'Learning designed around confident decisions, clear communication and safe routines.' }, { title: 'Human at the centre', text: 'Every learner, client and family deserves patience, dignity and respect.' }, { title: 'Visible progress', text: 'Trackable learning pathways that help people keep moving forward.' }]; return <PageIntro eyebrow={eyebrow} title={title} text={text}>{image && <img className="wide-page-image" src={image} alt="Healthcare learning in practice" />}<div className="values-grid">{items.map((value, i) => { const Icon = valueIcons[i % valueIcons.length]; return <div key={value.title}><Icon /><h3>{value.title}</h3><p>{value.text}</p></div> })}</div></PageIntro> }
@@ -371,6 +371,115 @@ function Courses() {
     </section>
   </>
 }
+function CourseCheckout() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const slug = new URLSearchParams(location.search).get('course') || ''
+  const [course, setCourse] = useState<Course | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [phone, setPhone] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [network, setNetwork] = useState<'MTN_MOMO' | 'AIRTEL_MONEY' | ''>('')
+  useEffect(() => {
+    let active = true
+    async function load() {
+      if (!slug) { setError('Choose a program before continuing.'); setLoading(false); return }
+      try {
+        const [currentProfile, selectedCourse] = await Promise.all([getCurrentProfile(), fetchPublishedPublicCourse(slug)])
+        if (!active) return
+        if (!currentProfile) {
+          navigate(`/login?next=${encodeURIComponent(`/checkout?course=${slug}`)}`, { replace: true })
+          return
+        }
+        if (isAdminRole(currentProfile.role)) { navigate('/admin', { replace: true }); return }
+        if (!selectedCourse) { setError('This program is not currently available.'); return }
+        setProfile(currentProfile)
+        setCourse(selectedCourse)
+        setPhone(currentProfile.phone || '')
+      } catch (loadError: unknown) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Payment details could not be loaded.')
+      } finally { if (active) setLoading(false) }
+    }
+    void load()
+    return () => { active = false }
+  }, [slug, navigate])
+  useEffect(() => {
+    const digits = phone.replace(/\\D/g, '')
+    const local = digits.startsWith('250') ? digits.slice(3) : digits.startsWith('0') ? digits.slice(1) : digits
+    if (local.startsWith('78') || local.startsWith('79')) setNetwork('MTN_MOMO')
+    else if (local.startsWith('72') || local.startsWith('73')) setNetwork('AIRTEL_MONEY')
+    else setNetwork('')
+  }, [phone])
+  async function beginPayment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!apiClient || !profile || !course) return
+    setSubmitting(true); setError(''); setMessage('')
+    try {
+      const normalized = phone.trim()
+      if (!network) throw new Error('Enter an MTN number starting with 078/079 or Airtel number starting with 072/073.')
+      const { error: profileError } = await apiClient.from('profiles').update({ phone: normalized, updated_at: new Date().toISOString() }).eq('id', profile.id)
+      if (profileError) throw profileError
+      const { data: existing, error: existingError } = await apiClient.from('enrollments').select('id,status').eq('student_id', profile.id).eq('course_id', course.id).in('status', ['PENDING','APPROVED']).maybeSingle()
+      if (existingError) throw existingError
+      let enrollmentId = existing?.id ? String(existing.id) : ''
+      if (!enrollmentId) {
+        const { data: created, error: enrollmentError } = await apiClient.from('enrollments').insert({
+          student_id: profile.id,
+          course_id: course.id,
+          application_note: 'Student started course enrollment from the program payment page.'
+        }).select('id').single()
+        if (enrollmentError) throw enrollmentError
+        enrollmentId = String(created?.id || '')
+      }
+      if (!enrollmentId) throw new Error('Your course enrollment could not be created. Please try again.')
+      const { data: sessionData, error: sessionError } = await apiClient.auth.getSession()
+      if (sessionError || !sessionData?.session?.access_token) throw new Error('Your session expired. Sign in again before paying.')
+      const response = await fetch('/api/payments/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+          'Idempotency-Key': `carepath-enrollment-${enrollmentId}`
+        },
+        body: JSON.stringify({ enrollment_id: enrollmentId, phone: normalized })
+      })
+      const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number } }
+      if (!response.ok) throw new Error(result.error || result.message || 'GetPaid could not start this payment. Please try again.')
+      setMessage(result.data?.status === 'SUCCESS'
+        ? 'Payment is already confirmed. Your course access is being updated.'
+        : `Payment request sent to ${normalized}. Approve the mobile-money prompt on your phone. Your course opens after GetPaid confirms payment.`)
+    } catch (saveError: unknown) {
+      setError(saveError instanceof Error ? saveError.message : 'Unable to start payment. Please try again.')
+    } finally { setSubmitting(false) }
+  }
+  if (loading) return <section className="auth-page"><div className="auth-card"><p>Preparing secure payment…</p></div></section>
+  if (!course || !profile) return <section className="auth-page"><div className="auth-card"><p role="alert">{error || 'Program unavailable.'}</p><Link className="button button-light" to="/courses">Back to programs</Link></div></section>
+  const amount = Number(course.price ?? 0)
+  if (amount <= 0) return <section className="auth-page"><div className="auth-card"><h1>{course.title}</h1><p>This program is free. Continue to create your enrollment.</p><Link className="button button-primary" to="/dashboard">Open student dashboard</Link></div></section>
+  return <section className="auth-page"><div className="auth-shell auth-shell--simple"><div className="auth-card login-card">
+    <div className="login-heading">Payment method</div>
+    <p><strong>{course.title}</strong></p>
+    <p>Amount to pay: <strong>{amount.toLocaleString()} RWF</strong></p>
+    <div className="hero-actions" style={{ margin: '18px 0' }}>
+      <div className={network === 'MTN_MOMO' ? 'info-panel' : 'student-panel'}><strong>MTN Mobile Money</strong><p>Use a number starting with 078 or 079.</p></div>
+      <div className={network === 'AIRTEL_MONEY' ? 'info-panel' : 'student-panel'}><strong>Airtel Money</strong><p>Use a number starting with 072 or 073.</p></div>
+    </div>
+    <form className="login-form" onSubmit={beginPayment}>
+      <label className="login-field"><span>Student</span><input value={profile.full_name || ''} disabled /></label>
+      <label className="login-field"><span>Mobile money phone number</span><input type="tel" required value={phone} onChange={event => setPhone(event.target.value)} placeholder="078XXXXXXX or 072XXXXXXX" /></label>
+      {network && <p className="success-text">{network === 'MTN_MOMO' ? 'MTN Mobile Money selected automatically.' : 'Airtel Money selected automatically.'}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {message && <p className="success-message" role="status">{message}</p>}
+      <button className="button login-button" type="submit" disabled={submitting}>{submitting ? 'Sending payment request…' : 'Pay now'} <ArrowRight size={16} /></button>
+      <p className="muted-note">Course access is granted only after GetPaid verifies the payment. Preview uses test mode; no real money is charged.</p>
+    </form>
+    <Link className="text-link" to={`/courses/${course.slug}`}>Back to program details</Link>
+  </div></div></section>
+}
+
 function CourseDetail() {
   const { slug = '' } = useParams()
   const [course, setCourse] = useState<Course | null>(null)
@@ -448,7 +557,7 @@ function CourseDetail() {
   if (!course) return <NotFound />
 
   return <>
-    <section className="detail-hero"><div className="container detail-grid"><div><span className="kicker">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-stats"><span><Clock3 /> {course.duration}</span><span><Users /> {course.seats || '--'} seats</span><span><Award /> Certificate</span></div><Link className="button button-primary" to="/register">Start enrollment <ArrowRight size={16} /></Link></div></div></section>
+    <section className="detail-hero"><div className="container detail-grid"><div><span className="kicker">{course.category}</span><h1>{course.title}</h1><p>{course.description}</p><div className="detail-stats"><span><Clock3 /> {course.duration}</span><span><Users /> {course.seats || '--'} seats</span><span><Award /> Certificate</span></div><Link className="button button-primary" to={`/checkout?course=${encodeURIComponent(course.slug)}`}>Continue to payment <ArrowRight size={16} /></Link></div></div></section>
     <section className="section"><div className="container content-grid">
       <div>
         <div className="eyebrow">What you will learn</div><h2>Practical knowledge, clearly taught.</h2><p>Work through guided instruction, scenarios and reflection designed to help you use new skills responsibly. Course content and schedules are managed by your Carepath International Health Academy team.</p>
@@ -709,7 +818,7 @@ function VerifyEmail() {
       } catch {
         // Verification already succeeded; preference cleanup is best effort.
       }
-      navigate('/login', { replace: true, state: { email: email.trim() } })
+      navigate(`/login${((location.state as { next?: string } | null)?.next ? `?next=${encodeURIComponent(String((location.state as { next?: string }).next))}` : '')}`, { replace: true, state: { email: email.trim() } })
     } catch {
       setError('Unable to verify your email right now. Please try again.')
     } finally {
@@ -1179,7 +1288,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
             <CheckCircle2 />
             <strong>{isForgot ? 'Check your inbox' : isRegister ? googleAccountCreated === null ? 'Verify your email address' : googleAccountCreated ? 'Google account created successfully.' : 'Google account connected successfully.' : 'Welcome back'}</strong>
             <span>{isRegister ? googleAccountCreated === null ? 'Your account is pending verification. A verification email has been queued for delivery.' : 'Your Google sign-in is ready. Continue to your student dashboard.' : isForgot ? 'If an active account exists for that email, a six-digit reset code has been queued for delivery.' : 'Your secure session is ready.'}</span>
-            <Link className="button button-primary" to={isRegister ? googleAccountCreated === null ? '/verify-email' : nextPath || '/dashboard' : isForgot ? '/reset-password' : '/dashboard'} state={isRegister && googleAccountCreated === null ? { email: email.trim().toLowerCase() } : undefined}>{isRegister ? googleAccountCreated === null ? 'Enter verification code' : 'Continue to dashboard' : isForgot ? 'Enter reset code' : 'Open dashboard'}</Link>
+            <Link className="button button-primary" to={isRegister ? googleAccountCreated === null ? '/verify-email' : nextPath || '/dashboard' : isForgot ? '/reset-password' : '/dashboard'} state={isRegister && googleAccountCreated === null ? { email: email.trim().toLowerCase(), next: nextPath } : undefined}>{isRegister ? googleAccountCreated === null ? 'Enter verification code' : 'Continue to dashboard' : isForgot ? 'Enter reset code' : 'Open dashboard'}</Link>
           </div>
         </div>
       </div>
