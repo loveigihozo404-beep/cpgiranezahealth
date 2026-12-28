@@ -43,6 +43,7 @@ export function resolveRoute(path: string): RouteDefinition | null {
   if (path === '/uploads/images') return { name: 'uploads-images', methods: ['POST'], implemented: true, legacyPath: '/api/uploads/images' }
   if (path === '/uploads/videos') return { name: 'uploads-videos', methods: ['POST'], implemented: true, legacyPath: '/api/uploads/videos' }
   if (path === '/cron/email') return { name: 'email-worker', methods: ['GET', 'POST'], implemented: true, legacyPath: '/api/cron/email' }
+  if (path === '/admin/payments') return { name: 'admin-payments', methods: ['GET'], implemented: true, legacyPath: '/api/admin/payments' }
   if (path === '/learning') return { name: 'learning', methods: ['GET', 'POST'], implemented: true, legacyPath: '/api/learning' }
   if (path === '/payments/create') return { name: 'payment-create', methods: ['POST'], implemented: true, legacyPath: '/api/payments/create' }
   if (path === '/payments/status') return { name: 'payment-status', methods: ['GET'], implemented: true, legacyPath: '/api/payments/status' }
