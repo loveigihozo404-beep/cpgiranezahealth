@@ -1141,3 +1141,65 @@ test('certificate backfill requires a submitted passing exam, not just a COMPLET
   assert.match(issuanceSql, /exam_attempt_id/)
   assert.match(issuanceSql, /ON CONFLICT \(student_id,course_id\) DO NOTHING/)
 })
+
+
+test('a passing final exam immediately issues one certificate tied to that submitted attempt', async () => {
+  const token = '5'.repeat(64)
+  const examId = '00000000-0000-4000-8000-000000000021'
+  const attemptId = '00000000-0000-4000-8000-000000000022'
+  const questionId = '00000000-0000-4000-8000-000000000023'
+  const fake = scriptedDatabase([
+    [syntheticAuthRow('STUDENT')],
+    [{ id: '88', course_id: '44', status: 'APPROVED', price: '0' }],
+    [{ total: 1, completed: 1 }],
+    [{ id: examId, title: 'Final exam', pass_mark: '70', max_attempts: 3, duration_minutes: null }],
+    [{ id: attemptId, attempt_number: 1, started_at: new Date().toISOString() }],
+    [{ id: questionId, correct_answers: ['A'], points: 1 }],
+    [{ id: attemptId }],
+    [],
+    [{ id: '901', certificate_number: 'CPGH-2026-SYNTHETIC', verification_code: 'VC-SYNTHETIC', issue_date: '2026-12-28', status: 'VALID' }],
+  ])
+  const result = await request('/api/learning', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    env: SYNTHETIC_AUTH_ENV,
+    getDatabase: () => fake.database,
+    body: { operation: 'submit_exam', enrollment_id: '88', exam_id: examId, attempt_id: attemptId, answers: { [questionId]: 'A' } },
+  })
+  assert.equal(result.response.statusCode, 200)
+  const data = (result.json as any).data
+  assert.equal(data.passed, true)
+  assert.equal(data.score, 100)
+  assert.equal(data.certificate.certificate_number, 'CPGH-2026-SYNTHETIC')
+  assert.match(fake.calls[8].text, /INSERT INTO certificates/)
+  assert.match(fake.calls[8].text, /exam_attempt_id/)
+  assert.equal(fake.calls[8].params[2], attemptId)
+})
+
+test('a failing final exam does not create a certificate or complete the enrollment', async () => {
+  const token = '4'.repeat(64)
+  const examId = '00000000-0000-4000-8000-000000000031'
+  const attemptId = '00000000-0000-4000-8000-000000000032'
+  const questionId = '00000000-0000-4000-8000-000000000033'
+  const fake = scriptedDatabase([
+    [syntheticAuthRow('STUDENT')],
+    [{ id: '88', course_id: '44', status: 'APPROVED', price: '0' }],
+    [{ total: 1, completed: 1 }],
+    [{ id: examId, title: 'Final exam', pass_mark: '70', max_attempts: 3, duration_minutes: null }],
+    [{ id: attemptId, attempt_number: 1, started_at: new Date().toISOString() }],
+    [{ id: questionId, correct_answers: ['A'], points: 1 }],
+    [{ id: attemptId }],
+  ])
+  const result = await request('/api/learning', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    env: SYNTHETIC_AUTH_ENV,
+    getDatabase: () => fake.database,
+    body: { operation: 'submit_exam', enrollment_id: '88', exam_id: examId, attempt_id: attemptId, answers: { [questionId]: 'B' } },
+  })
+  assert.equal(result.response.statusCode, 200)
+  assert.equal((result.json as any).data.passed, false)
+  assert.equal((result.json as any).data.certificate, null)
+  assert.equal(fake.calls.some(call => /INSERT INTO certificates/.test(call.text)), false)
+  assert.equal(fake.calls.some(call => /UPDATE enrollments SET status='COMPLETED'/.test(call.text)), false)
+})
