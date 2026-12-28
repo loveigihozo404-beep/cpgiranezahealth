@@ -492,7 +492,7 @@ function CourseCheckout() {
         },
         body: JSON.stringify({ enrollment_id: enrollmentId, phone: normalized })
       })
-      const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number; failureReason?: string | null } }
+      const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number; reference?: string | null; failureReason?: string | null } }
       if (!response.ok) throw new Error(result.error || result.message || 'GetPaid could not start this payment. Please try again.')
       if (result.data?.status === 'SUCCESS') {
         setMessage('Payment is already confirmed. Your enrollment is approved.')
@@ -501,7 +501,7 @@ function CourseCheckout() {
       } else if (result.data?.paymentId) {
         setPaymentStatus('PROCESSING')
         setActivePaymentId(result.data.paymentId)
-        setMessage('Payment request created. This Preview uses the GetPaid simulator: it does not send a real prompt to your phone. Open the GetPaid test dashboard to approve or reject this test payment.')
+        setMessage(`Payment request created${result.data.reference ? ` (reference ${result.data.reference})` : ''}. In GetPaid test mode, no real phone prompt is sent: approve or reject this payment in the GetPaid dashboard simulator. In live mode, approve the prompt on your phone.`)
       } else {
         setMessage(result.message || 'Payment request created. Waiting for GetPaid confirmation.')
       }
