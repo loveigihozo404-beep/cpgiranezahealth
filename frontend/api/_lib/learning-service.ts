@@ -81,7 +81,7 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
     const enrollment = await authorizedEnrollment(database, enrollmentId, user.id)
     const [lessons, progress, exams] = await Promise.all([
       database.query<QueryRow>(
-        `SELECT id::text AS id,title,description,content_type,content,private_file_path,sort_order
+        `SELECT id::text AS id,title,description,content_type,content,sort_order
            FROM course_lessons WHERE course_id=$1::numeric AND is_published=true ORDER BY sort_order,created_at`,
         [enrollment.course_id],
       ),
@@ -197,8 +197,8 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
     const passed = result.score >= Number(exam.pass_mark)
     const inserted = await database.query<QueryRow & { id: string }>(
       `INSERT INTO course_exam_attempts(exam_id,enrollment_id,student_id,attempt_number,answers,score,passed,submitted_at)
-       VALUES($1::uuid,$2::numeric,$3::numeric,$4,$5::jsonb,$6,trueif,false,now())
-       RETURNING id::text AS id`.replace('trueif,false', '$7'),
+       VALUES($1::uuid,$2::numeric,$3::numeric,$4,$5::jsonb,$6,$7,now())
+       RETURNING id::text AS id`,
       [examId, enrollmentId, user.id, attemptNumber, JSON.stringify(answerMap), result.score, passed],
     )
     const attemptId = String(inserted[0]?.id ?? '')
