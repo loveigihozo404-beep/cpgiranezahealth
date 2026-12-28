@@ -457,7 +457,7 @@ function CourseCheckout() {
   }
   if (loading) return <section className="auth-page"><div className="auth-card"><p>Preparing secure payment…</p></div></section>
   if (!course || !profile) return <section className="auth-page"><div className="auth-card"><p role="alert">{error || 'Program unavailable.'}</p><Link className="button button-light" to="/courses">Back to programs</Link></div></section>
-  const amount = Number(course.price ?? 0)
+  const amount = Number(String(course.price ?? '').replace(/[^0-9]/g, ''))
   if (amount <= 0) return <section className="auth-page"><div className="auth-card"><h1>{course.title}</h1><p>This program is free. Continue to create your enrollment.</p><Link className="button button-primary" to="/dashboard">Open student dashboard</Link></div></section>
   return <section className="auth-page"><div className="auth-shell auth-shell--simple"><div className="auth-card login-card">
     <div className="login-heading">Payment method</div>
