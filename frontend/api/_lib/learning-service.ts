@@ -18,6 +18,9 @@ function header(request: RequestLike, name: string): string | undefined {
   const value = request.headers[name.toLowerCase() as keyof typeof request.headers]
   return Array.isArray(value) ? value[0] : typeof value === 'string' ? value : undefined
 }
+export function isNumericRecordId(value: string): boolean {
+  return /^\d{1,20}$/.test(value)
+}
 function parseJsonArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value
   if (typeof value === 'string') {
@@ -77,7 +80,7 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
   const url = new URL(request.url ?? '/', 'https://carepath.invalid')
   if ((request.method ?? 'GET').toUpperCase() === 'GET') {
     const enrollmentId = url.searchParams.get('enrollment_id') ?? ''
-    if (!/^\\d{1,20}$/.test(enrollmentId)) throw new ApiError(422, 'INVALID_ENROLLMENT', 'A valid enrollment is required.')
+    if (!isNumericRecordId(enrollmentId)) throw new ApiError(422, 'INVALID_ENROLLMENT', 'A valid enrollment is required.')
     const enrollment = await authorizedEnrollment(database, enrollmentId, user.id)
     const [lessons, progress, exams] = await Promise.all([
       database.query<QueryRow>(
@@ -137,7 +140,7 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
   const body = requireJsonObject(request.body)
   const operation = typeof body.operation === 'string' ? body.operation : ''
   const enrollmentId = typeof body.enrollment_id === 'string' || typeof body.enrollment_id === 'number' ? String(body.enrollment_id) : ''
-  if (!/^\\d{1,20}$/.test(enrollmentId)) throw new ApiError(422, 'INVALID_ENROLLMENT', 'A valid enrollment is required.')
+  if (!isNumericRecordId(enrollmentId)) throw new ApiError(422, 'INVALID_ENROLLMENT', 'A valid enrollment is required.')
   const enrollment = await authorizedEnrollment(database, enrollmentId, user.id)
 
   if (operation === 'complete_lesson') {
@@ -301,7 +304,7 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
   const url = new URL(request.url ?? '/', 'https://carepath.invalid')
   if ((request.method ?? 'GET').toUpperCase() === 'GET') {
     const courseId = url.searchParams.get('course_id') ?? ''
-    if (!/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
+    if (!isNumericRecordId(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
     const [lessons, exams, templates] = await Promise.all([
       database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,title,description,content_type,content,sort_order,is_published FROM course_lessons WHERE course_id=$1::numeric ORDER BY sort_order,created_at`, [courseId]),
       database.query<QueryRow>(`SELECT id::text AS id,course_id::text AS course_id,title,instructions,pass_mark,duration_minutes,max_attempts,is_published FROM course_exams WHERE course_id=$1::numeric ORDER BY created_at DESC`, [courseId]),
@@ -316,7 +319,7 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
   const operation = boundedText(body.operation, 'Operation', 40, true)
   if (operation === 'save_lesson') {
     const courseId = typeof body.course_id === 'string' || typeof body.course_id === 'number' ? String(body.course_id) : ''
-    if (!/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
+    if (!isNumericRecordId(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
     const title = boundedText(body.title, 'Lesson title', 220, true)
     const description = boundedText(body.description ?? '', 'Lesson description', 4000)
     const content = boundedText(body.content ?? '', 'Lesson content', 500000)
@@ -337,7 +340,7 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
   }
   if (operation === 'save_exam') {
     const courseId = typeof body.course_id === 'string' || typeof body.course_id === 'number' ? String(body.course_id) : ''
-    if (!/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
+    if (!isNumericRecordId(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Choose a valid course.')
     const title = boundedText(body.title, 'Exam title', 220, true)
     const instructions = boundedText(body.instructions ?? '', 'Exam instructions', 4000)
     const passMark = Number(body.pass_mark ?? 70), duration = body.duration_minutes == null || body.duration_minutes === '' ? null : Number(body.duration_minutes), maxAttempts = Number(body.max_attempts ?? 1)
@@ -379,7 +382,7 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
     const name = boundedText(body.name, 'Template name', 180, true)
     if (!body.template_config || typeof body.template_config !== 'object' || Array.isArray(body.template_config)) throw new ApiError(422, 'VALIDATION_ERROR', 'Template configuration must be an object.')
     const courseId = body.course_id == null || body.course_id === '' ? null : String(body.course_id)
-    if (courseId !== null && !/^\\d{1,20}$/.test(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Template course is invalid.')
+    if (courseId !== null && !isNumericRecordId(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Template course is invalid.')
     const configText = JSON.stringify(body.template_config)
     if (configText.length > 20000) throw new ApiError(422, 'VALIDATION_ERROR', 'Template configuration is too large.')
     const id = typeof body.id === 'string' ? body.id : ''
@@ -402,7 +405,7 @@ export async function handleCertificateTemplateRoute(request: RequestLike, datab
   if (user.role !== 'STUDENT') throw new ApiError(403, 'FORBIDDEN', 'Only students can view their certificate template.')
   const url = new URL(request.url ?? '/', 'https://carepath.invalid')
   const certificateId = url.searchParams.get('certificate_id') ?? ''
-  if (!/^\\d{1,20}$/.test(certificateId)) throw new ApiError(422, 'INVALID_CERTIFICATE', 'A valid certificate is required.')
+  if (!isNumericRecordId(certificateId)) throw new ApiError(422, 'INVALID_CERTIFICATE', 'A valid certificate is required.')
   const certificate = await database.query<QueryRow & { course_id: string }>(
     `SELECT course_id::text AS course_id FROM certificates WHERE id=$1::numeric AND student_id=$2::numeric LIMIT 1`,
     [certificateId, user.id],
