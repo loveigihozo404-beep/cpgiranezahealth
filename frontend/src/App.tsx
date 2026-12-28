@@ -2696,7 +2696,7 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   const orientation = template.orientation === 'portrait' ? 'portrait' : 'landscape'
   const pageWidth = orientation === 'landscape' ? '297mm' : '210mm'
   const pageHeight = orientation === 'landscape' ? '210mm' : '297mm'
-  const showQr = template.showQr !== false
+  const showQr = true
   const safeColor = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
   const primaryColor = safeColor(template.primaryColor, '#0879b9')
   const backgroundColor = safeColor(template.backgroundColor, '#ffffff')
