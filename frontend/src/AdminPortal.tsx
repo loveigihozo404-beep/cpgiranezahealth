@@ -198,7 +198,7 @@ const NAV_ITEMS = [
   { key: 'schedules', label: 'Schedules', icon: Calendar, section: 'LEARNING' },
   { key: 'enrollments', label: 'Enrollments', icon: ClipboardList, section: 'LEARNING' },
   { key: 'payments', label: 'Payments', icon: CreditCard, section: 'LEARNING' },
-  { key: 'learning-content', label: 'Lessons & Exams', icon: BookOpen, section: 'LEARNING' },
+  { key: 'learning-content', label: 'Lessons, Exams & Certificates', icon: BookOpen, section: 'LEARNING' },
   { key: 'certificates', label: 'Certificates', icon: Award, section: 'LEARNING' },
   { key: 'website-content', label: 'Website Content', icon: Globe, section: 'CONTENT' },
   { key: 'news', label: 'News', icon: Newspaper, section: 'CONTENT' },
