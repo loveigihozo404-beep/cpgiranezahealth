@@ -35,7 +35,7 @@ test('GetPaid payment routes are registered with narrow methods', () => {
 })
 
 
-import { scoreExamAnswers } from '../api/_lib/learning-service.ts'
+import { scoreExamAnswers, isNumericRecordId } from '../api/_lib/learning-service.ts'
 
 test('exam scoring is server-side, percentage-based, and supports multi-select answers', () => {
   const questions = [
@@ -51,4 +51,14 @@ test('exam scoring is server-side, percentage-based, and supports multi-select a
 
 test('learning API route is restricted to authenticated GET and POST handlers', () => {
   assert.deepEqual(resolveRoute('/learning')?.methods, ['GET', 'POST'])
+})
+
+test('learning identifiers accept numeric database IDs and reject malformed values', () => {
+  assert.equal(isNumericRecordId('1'), true)
+  assert.equal(isNumericRecordId('45'), true)
+  assert.equal(isNumericRecordId('12345678901234567890'), true)
+  assert.equal(isNumericRecordId(''), false)
+  assert.equal(isNumericRecordId('1a'), false)
+  assert.equal(isNumericRecordId('\\d'), false)
+  assert.equal(isNumericRecordId('123456789012345678901'), false)
 })
