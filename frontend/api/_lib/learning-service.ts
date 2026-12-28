@@ -263,7 +263,11 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
          RETURNING id::text AS id,certificate_number,verification_code,issue_date,status`,
         [user.id, enrollment.course_id, attemptId],
       )
-      certificate = certificateRows[0] ?? null
+      certificate = certificateRows[0] ?? (await database.query<QueryRow>(
+        `SELECT id::text AS id,certificate_number,verification_code,issue_date,status
+           FROM certificates WHERE student_id=$1::numeric AND course_id=$2::numeric LIMIT 1`,
+        [user.id, enrollment.course_id],
+      ))[0] ?? null
     }
     return { status: 200, body: { data: { attempt_id: attemptId, attempt_number: activeAttempt.attempt_number, score: result.score, earned_points: result.earned, possible_points: result.possible, passed, pass_mark: Number(exam.pass_mark), certificate } } }
   }
