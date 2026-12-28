@@ -499,7 +499,6 @@ function CourseCheckout() {
       } else if (result.data?.status === 'FAILED') {
         throw new Error(result.data.failureReason || result.message || 'GetPaid declined this payment. Please try a new payment attempt.')
       } else if (result.data?.paymentId) {
-        setPaymentStatus('PROCESSING')
         setActivePaymentId(result.data.paymentId)
         setMessage(`Payment request created${result.data.reference ? ` (reference ${result.data.reference})` : ''}. In GetPaid test mode, no real phone prompt is sent: approve or reject this payment in the GetPaid dashboard simulator. In live mode, approve the prompt on your phone.`)
       } else {
