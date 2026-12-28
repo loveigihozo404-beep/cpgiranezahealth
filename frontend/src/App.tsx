@@ -384,7 +384,6 @@ function CourseCheckout() {
   const [message, setMessage] = useState('')
   const [network, setNetwork] = useState<'MTN_MOMO' | 'AIRTEL_MONEY' | ''>('')
   const [activePaymentId, setActivePaymentId] = useState('')
-  const [paymentStatus, setPaymentStatus] = useState('')
   useEffect(() => {
     let active = true
     async function load() {
@@ -427,13 +426,11 @@ function CourseCheckout() {
         if (cancelled) return
         const status = String(result.data?.status || '').toUpperCase()
         if (status === 'SUCCESS') {
-          setPaymentStatus('SUCCESS')
           setMessage('Payment confirmed by GetPaid. Your enrollment is approved; open your student dashboard to start learning.')
           setActivePaymentId('')
           return
         }
         if (status === 'FAILED' || status === 'EXPIRED' || status === 'CANCELLED') {
-          setPaymentStatus('FAILED')
           setError(result.data?.failureReason || 'GetPaid did not approve this payment. Check the test dashboard result and try a new payment attempt.')
           setActivePaymentId('')
           return
@@ -498,10 +495,8 @@ function CourseCheckout() {
       const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number; failureReason?: string | null } }
       if (!response.ok) throw new Error(result.error || result.message || 'GetPaid could not start this payment. Please try again.')
       if (result.data?.status === 'SUCCESS') {
-        setPaymentStatus('SUCCESS')
         setMessage('Payment is already confirmed. Your enrollment is approved.')
       } else if (result.data?.status === 'FAILED') {
-        setPaymentStatus('FAILED')
         throw new Error(result.data.failureReason || result.message || 'GetPaid declined this payment. Please try a new payment attempt.')
       } else if (result.data?.paymentId) {
         setPaymentStatus('PROCESSING')
