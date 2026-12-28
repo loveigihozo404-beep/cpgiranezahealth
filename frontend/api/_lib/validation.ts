@@ -45,7 +45,7 @@ export function validateIdentifier(value: unknown, label = 'Value'): string {
 
 export function validateSlug(value: unknown): string {
   if (typeof value !== 'string' || value.length > 180 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
-    throw new ApiError(422, 'VALIDATION_ERROR', 'A valid course slug is required.')
+    throw new ApiError(422, 'VALIDATION_ERROR', 'A valid slug is required.')
   }
   return value
 }
