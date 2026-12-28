@@ -383,7 +383,7 @@ export async function handleAdminLearningRoute(request: RequestLike, database: D
     if (!body.template_config || typeof body.template_config !== 'object' || Array.isArray(body.template_config)) throw new ApiError(422, 'VALIDATION_ERROR', 'Template configuration must be an object.')
     const courseId = body.course_id == null || body.course_id === '' ? null : String(body.course_id)
     if (courseId !== null && !isNumericRecordId(courseId)) throw new ApiError(422, 'INVALID_COURSE', 'Template course is invalid.')
-    const configText = JSON.stringify(body.template_config)
+    const configText = JSON.stringify({ ...body.template_config, showQr: true })
     if (configText.length > 20000) throw new ApiError(422, 'VALIDATION_ERROR', 'Template configuration is too large.')
     const id = typeof body.id === 'string' ? body.id : ''
     const active = body.is_active === true
