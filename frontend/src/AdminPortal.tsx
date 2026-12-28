@@ -1369,7 +1369,7 @@ function AdminLearningContent() {
               <label className="admin-field"><span>City / country</span><input value={templateValue('cityCountry', 'Kigali, Rwanda')} onChange={event => updateTemplateField('cityCountry', event.target.value)} /></label>
               <label className="admin-field admin-field-full"><span>Footer wording</span><textarea rows={2} value={templateValue('footerText', 'Scan this QR code to verify this certificate.')} onChange={event => updateTemplateField('footerText', event.target.value)} /></label>
             </div>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" checked={templateConfig.showQr !== false} onChange={event => updateTemplateField('showQr', event.target.checked)} /> Add a unique QR code to every issued certificate</label>
+            <p className="admin-table-muted" style={{ marginTop: 12 }}>A unique QR code is automatically included on every issued certificate and cannot be disabled.</p>
             <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}><input type="checkbox" checked={templateActive} onChange={event => setTemplateActive(event.target.checked)} /> Make this the active certificate template for this course</label>
             <details style={{ marginTop: 14 }}>
               <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Advanced template settings (JSON)</summary>
@@ -1391,7 +1391,7 @@ function AdminLearningContent() {
               </div>
               <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 8, fontSize: 9 }}>
                 <div style={{ textAlign: 'left' }}><strong>{templateValue('directorName', 'Director Name')}</strong><div>{templateValue('signatureTitle', 'Director')}</div><div>{templateValue('cityCountry', 'Kigali, Rwanda')}</div></div>
-                {templateConfig.showQr !== false && <div style={{ width: 48, height: 48, border: '1px solid #111', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, flexShrink: 0 }}>QR CODE</div>}
+                <div style={{ width: 48, height: 48, border: '1px solid #111', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, flexShrink: 0 }}>QR CODE</div>
               </div>
               <div style={{ fontSize: 8, opacity: .8 }}>{templateValue('footerText', 'Scan this QR code to verify this certificate.')}</div>
             </div>
