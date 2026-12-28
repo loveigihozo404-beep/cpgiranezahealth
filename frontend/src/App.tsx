@@ -2224,7 +2224,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
           {question.options.map(option => <label key={option}><input type={question.question_type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'} name={question.id} checked={question.question_type === 'MULTIPLE_CHOICE' ? (Array.isArray(answers[question.id]) && (answers[question.id] as string[]).includes(option)) : answers[question.id] === option} onChange={event => setAnswers(current => ({ ...current, [question.id]: question.question_type === 'MULTIPLE_CHOICE' ? event.target.checked ? [...(Array.isArray(current[question.id]) ? current[question.id] as string[] : []), option] : (Array.isArray(current[question.id]) ? current[question.id] as string[] : []).filter(value => value !== option) : option }))} /> {option}</label>)}
         </fieldset>)}
         {allLessonsComplete && activeAttemptId && <button type="button" className="button button-primary" disabled={saving || (!timeExpired && data.exam.questions.some(question => !answers[question.id] || Array.isArray(answers[question.id]) && !(answers[question.id] as string[]).length))} onClick={submitExam}>{saving ? 'Submitting…' : 'Submit final exam'}</button>}
-        {data.exam.attempt_count >= data.exam.max_attempts && !data.exam.attempts.some(attempt => attempt.passed) && <p>You have used all exam attempts. Contact the institute for assistance.</p>}
+        {data.exam.attempt_count >= data.exam.max_attempts && !activeAttemptId && !data.exam.attempts.some(attempt => attempt.passed) && <p>You have used all exam attempts. Contact the institute for assistance.</p>}
       </section>}
       {!data.exam && <p>The final exam has not been published yet.</p>}
     </>}
