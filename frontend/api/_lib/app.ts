@@ -9,7 +9,7 @@ import { handleDatabaseRoute, handleRpcRoute } from './business-service.ts'
 import { handleStorageRoute } from './storage-service.ts'
 import { handleEmailWorkerRoute } from './email-worker.ts'
 import { handlePaymentCreate, handlePaymentStatus } from './payment-service.ts'
-import { handleLearningRoute } from './learning-service.ts'
+import { handleLearningRoute, handleAdminPaymentsRoute } from './learning-service.ts'
 
 export type ApiRequest = IncomingMessage & { body?: unknown; ip?: string }
 export type ApiResponse = ServerResponse
@@ -191,6 +191,12 @@ export function createApiHandler(dependencies: ApiDependencies = {}) {
       if (route.name === 'email-worker') {
         const database = await dbFactory(env)
         await handleEmailWorkerRoute(request, response, database, env)
+        return
+      }
+      if (route.name === 'admin-payments') {
+        const database = await dbFactory(env)
+        const result = await handleAdminPaymentsRoute(request, database)
+        sendJson(response, result.status, result.body, method === 'HEAD')
         return
       }
       if (route.name === 'learning') {
