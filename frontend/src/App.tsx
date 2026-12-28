@@ -303,7 +303,7 @@ function CourseCard({ course }: { course: Course }) {
     }
   }
 
-  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/courses/${encodeURIComponent(course.slug)}`}>View program <ArrowRight size={15} /></Link><button type="button" className="button button-primary course-download-button" disabled={downloading} onClick={downloadCourse} title={material?.available ? 'Download the official course material' : 'Download a PDF overview of this course'}><Download size={15} /> {downloading ? 'Preparing...' : material?.available ? 'Download Course' : 'Download Overview PDF'}</button></div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
+  return <article className="course-card"><div className="course-image"><img src={course.image} alt={course.title} />{course.featured && <span className="badge">Featured</span>}</div><div className="course-content"><span className="kicker">{course.category}</span><h3>{course.title}</h3><p>{course.description}</p><div className="course-meta"><span><Clock3 size={15} /> {course.duration}</span><span>{course.price}</span></div><div className="course-card-actions"><Link className="card-link" to={`/checkout?course=${encodeURIComponent(course.slug)}`}>View program <ArrowRight size={15} /></Link><button type="button" className="button button-primary course-download-button" disabled={downloading} onClick={downloadCourse} title={material?.available ? 'Download the official course material' : 'Download a PDF overview of this course'}><Download size={15} /> {downloading ? 'Preparing...' : material?.available ? 'Download Course' : 'Download Overview PDF'}</button></div>{materialCheckFailed && <p className="course-download-error" role="status">Course document availability could not be checked. Open the program details to try again.</p>}{downloadError && <p className="course-download-error" role="alert">{downloadError}</p>}</div></article>
 }
 function About() { const about = useSiteContent('content.about', ABOUT_DEFAULTS); return <><InfoPage eyebrow={about.eyebrow} title={about.title} text={about.text} image={about.image || undefined} values={about.values} />{(about.mission || about.vision) && <section className="section"><div className="container"><div className="about-mv-grid">{about.mission && <article className="about-mv-card"><span className="about-mv-icon"><Compass size={24} /></span><h3>Our mission</h3><p>{about.mission}</p></article>}{about.vision && <article className="about-mv-card"><span className="about-mv-icon"><Target size={24} /></span><h3>Our vision</h3><p>{about.vision}</p></article>}</div></div></section>}{about.leadership.length > 0 && <section className="section soft"><div className="container"><div className="section-heading"><div><div className="eyebrow">Leadership &amp; team</div><h2>The people guiding our care.</h2></div></div><div className="leadership-grid">{about.leadership.map((person, index) => <article className="leadership-card" key={`${person.name}-${index}`}>{person.image ? <img className="leadership-photo" src={person.image} alt={`Portrait of ${person.name}`} loading="lazy" /> : <span className="leadership-avatar"><UserRound size={22} /></span>}<strong>{person.name}</strong><small>{person.role}</small></article>)}</div></div></section>}</> }
 function InfoPage({ eyebrow, title, text, image, values }: { eyebrow: string; title: string; text: string; image?: string; values?: Array<{ title: string; text: string }> }) { const valueIcons = [Stethoscope, HeartPulse, Award]; const items = values && values.length ? values : [{ title: 'Practical excellence', text: 'Learning designed around confident decisions, clear communication and safe routines.' }, { title: 'Human at the centre', text: 'Every learner, client and family deserves patience, dignity and respect.' }, { title: 'Visible progress', text: 'Trackable learning pathways that help people keep moving forward.' }]; return <PageIntro eyebrow={eyebrow} title={title} text={text}>{image && <img className="wide-page-image" src={image} alt="Healthcare learning in practice" />}<div className="values-grid">{items.map((value, i) => { const Icon = valueIcons[i % valueIcons.length]; return <div key={value.title}><Icon /><h3>{value.title}</h3><p>{value.text}</p></div> })}</div></PageIntro> }
@@ -384,6 +384,7 @@ function CourseCheckout() {
   const [message, setMessage] = useState('')
   const [network, setNetwork] = useState<'MTN_MOMO' | 'AIRTEL_MONEY' | ''>('')
   const [activePaymentId, setActivePaymentId] = useState('')
+  const [paymentEnrollmentId, setPaymentEnrollmentId] = useState('')
   useEffect(() => {
     let active = true
     async function load() {
@@ -426,8 +427,9 @@ function CourseCheckout() {
         if (cancelled) return
         const status = String(result.data?.status || '').toUpperCase()
         if (status === 'SUCCESS') {
-          setMessage('Payment confirmed by GetPaid. Your enrollment is approved; open your student dashboard to start learning.')
+          setMessage('Payment confirmed by GetPaid. Opening your course lessons now…')
           setActivePaymentId('')
+          navigate(paymentEnrollmentId ? `/dashboard/courses?open=${encodeURIComponent(paymentEnrollmentId)}` : '/dashboard/courses', { replace: true })
           return
         }
         if (status === 'FAILED' || status === 'EXPIRED' || status === 'CANCELLED') {
@@ -450,7 +452,7 @@ function CourseCheckout() {
     }
     timer = window.setTimeout(check, 1500)
     return () => { cancelled = true; if (timer) window.clearTimeout(timer) }
-  }, [activePaymentId])
+  }, [activePaymentId, paymentEnrollmentId, navigate])
 
   useEffect(() => {
     const digits = phone.replace(/\\D/g, '')
@@ -495,10 +497,12 @@ function CourseCheckout() {
       const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number; reference?: string | null; failureReason?: string | null } }
       if (!response.ok) throw new Error(result.error || result.message || 'GetPaid could not start this payment. Please try again.')
       if (result.data?.status === 'SUCCESS') {
-        setMessage('Payment is already confirmed. Your enrollment is approved.')
+        setMessage('Payment is already confirmed. Opening your course lessons now…')
+        navigate(`/dashboard/courses?open=${encodeURIComponent(enrollmentId)}`, { replace: true })
       } else if (result.data?.status === 'FAILED') {
         throw new Error(result.data.failureReason || result.message || 'GetPaid declined this payment. Please try a new payment attempt.')
       } else if (result.data?.paymentId) {
+        setPaymentEnrollmentId(enrollmentId)
         setActivePaymentId(result.data.paymentId)
         setMessage(`Payment request created${result.data.reference ? ` (reference ${result.data.reference})` : ''}. In GetPaid test mode, no real phone prompt is sent: approve or reject this payment in the GetPaid dashboard simulator. In live mode, approve the prompt on your phone.`)
       } else {
@@ -2285,8 +2289,8 @@ type LearningData = {
   lessons: Array<{ id: string; title: string; description: string; content_type: string; content: string; completed: boolean }>
   exam: null | { id: string; title: string; instructions: string; pass_mark: number; duration_minutes: number | null; max_attempts: number; attempt_count: number; attempts: Array<{ id: string; attempt_number: number; score: number | null; passed: boolean | null; started_at: string; submitted_at: string | null }>; questions: LearningQuestion[] }
 }
-function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
-  const [opened, setOpened] = useState(false)
+function CourseLearningPanel({ enrollmentId, autoOpen = false }: { enrollmentId: string; autoOpen?: boolean }) {
+  const [opened, setOpened] = useState(autoOpen)
   const [data, setData] = useState<LearningData | null>(null)
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
   const [loading, setLoading] = useState(false)
@@ -2317,6 +2321,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
     try { await load() } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load lessons.') }
     finally { setLoading(false) }
   }
+  useEffect(() => { if (autoOpen) void open() }, [autoOpen, enrollmentId])
   const markComplete = async (lessonId: string) => {
     if (!apiClient) return
     setSaving(true); setError(''); setNotice('')
@@ -2424,6 +2429,8 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
 }
 
 function StudentCourses() {
+  const location = useLocation()
+  const autoOpenEnrollmentId = new URLSearchParams(location.search).get('open') || ''
   type StudentCourseRow = {
     id: string
     status: string
@@ -2542,7 +2549,7 @@ function StudentCourses() {
                 <div className="student-card-actions">
                   <Link to={course?.slug ? `/courses/${course.slug}` : '/courses'}>View course</Link>
                   <Link to="/dashboard/schedule">View schedule</Link>
-                  {['APPROVED','COMPLETED'].includes(String(item.status || '').toUpperCase()) ? <CourseLearningPanel enrollmentId={item.id} /> : <p className="student-material-note">Your course lessons will unlock automatically after payment is confirmed and your enrollment is approved.</p>}
+                  {['APPROVED','COMPLETED'].includes(String(item.status || '').toUpperCase()) ? <CourseLearningPanel enrollmentId={item.id} autoOpen={autoOpenEnrollmentId === item.id} /> : <p className="student-material-note">Your course lessons will unlock automatically after payment is confirmed and your enrollment is approved.</p>}
                   {material?.available && course?.slug && <button type="button" className="button button-primary" onClick={() => downloadMaterial(item.id, course.slug!, material.name)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing download…' : fileLabel}</button>}
                 </div>
                 {!material?.available && <p className="student-material-note">Course material has not been uploaded yet. Please check again later.</p>}
