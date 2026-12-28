@@ -2382,6 +2382,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
     finally { setSaving(false) }
   }
   const allLessonsComplete = Boolean(data && data.lessons.every(lesson => lesson.completed))
+  const hasPassedExam = Boolean(data?.exam?.attempts.some(attempt => attempt.passed))
   const activeAttempt = data?.exam?.attempts.find(attempt => attempt.id === activeAttemptId)
   const remainingMs = activeAttempt && data?.exam?.duration_minutes ? Math.max(0, Date.parse(activeAttempt.started_at) + data.exam.duration_minutes * 60000 - clock) : null
   const timeExpired = remainingMs !== null && remainingMs <= 0
@@ -2408,7 +2409,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
         <p>Pass mark: {data.exam.pass_mark}% · Attempts: {data.exam.attempt_count}/{data.exam.max_attempts}{data.exam.duration_minutes ? ` · ${data.exam.duration_minutes} minutes` : ''}</p>
         {data.exam.attempts.filter(attempt => attempt.submitted_at).map(attempt => <p key={attempt.id}>Attempt {attempt.attempt_number}: {attempt.score}% — {attempt.passed ? 'Passed' : 'Not passed'}</p>)}
         {!allLessonsComplete && <p>Complete every lesson before starting the final exam.</p>}
-        {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Start Exam'}</button>}
+        {allLessonsComplete && !hasPassedExam && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Start Exam'}</button>}{hasPassedExam && <p className="student-alert success" role="status">You have passed this course exam. <Link to="/dashboard/certificates">Download your certificate</Link></p>}
         {remainingMs !== null && <p>{timeExpired ? 'Time expired. Submit now to record this attempt.' : `Time remaining: ${Math.floor(remainingMs / 60000)} min ${Math.floor((remainingMs / 1000) % 60)} sec`}</p>}
         {allLessonsComplete && activeAttemptId && data.exam.questions.map((question, index) => <fieldset className="student-exam-question" key={question.id}>
           <legend>{index + 1}. {question.question}</legend>
@@ -2541,7 +2542,7 @@ function StudentCourses() {
                 <div className="student-card-actions">
                   <Link to={course?.slug ? `/courses/${course.slug}` : '/courses'}>View course</Link>
                   <Link to="/dashboard/schedule">View schedule</Link>
-                  <CourseLearningPanel enrollmentId={item.id} />
+                  {['APPROVED','COMPLETED'].includes(String(item.status || '').toUpperCase()) ? <CourseLearningPanel enrollmentId={item.id} /> : <p className="student-material-note">Your course lessons will unlock automatically after payment is confirmed and your enrollment is approved.</p>}
                   {material?.available && course?.slug && <button type="button" className="button button-primary" onClick={() => downloadMaterial(item.id, course.slug!, material.name)} disabled={downloading === item.id}>{downloading === item.id ? 'Preparing download…' : fileLabel}</button>}
                 </div>
                 {!material?.available && <p className="student-material-note">Course material has not been uploaded yet. Please check again later.</p>}
