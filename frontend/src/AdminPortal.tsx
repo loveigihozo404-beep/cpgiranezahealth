@@ -1366,7 +1366,7 @@ function AdminNews({ toast }: { toast: (m: string, t?: ToastType) => void }) {
       await upsertNews({
         ...modal,
         title,
-        slug: title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
+        slug: title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 180) || `article-${Date.now()}`,
         category: fd.get('category') as string,
         excerpt: fd.get('excerpt') as string,
         content: fd.get('content') as string,
