@@ -221,3 +221,20 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
 
   throw new ApiError(400, 'INVALID_OPERATION', 'This learning operation is not supported.')
 }
+
+export async function handleAdminPaymentsRoute(request: RequestLike, database: Database): Promise<Result> {
+  const user = await authenticateBearer({ authorization: header(request, 'authorization') }, database)
+  if (user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Administrator access is required.')
+  const rows = await database.query<QueryRow>(
+    `SELECT p.id::text AS id,p.enrollment_id::text AS enrollment_id,p.student_id::text AS student_id,
+            p.course_id::text AS course_id,p.payment_method,p.amount::text AS amount,p.currency,p.status,
+            p.provider_reference,p.checkout_reference,p.verified_at,p.created_at,
+            COALESCE(NULLIF(h.name,''),trim(h.first_name || ' ' || h.last_name)) AS student_name,
+            h.email AS student_email,c.title AS course_title
+       FROM course_payments p
+       JOIN health h ON h.id=p.student_id
+       JOIN courses c ON c.id=p.course_id
+      ORDER BY p.created_at DESC LIMIT 300`,
+  )
+  return { status: 200, body: { data: rows } }
+}
