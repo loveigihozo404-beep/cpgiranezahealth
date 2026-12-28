@@ -35,9 +35,9 @@ export function scoreExamAnswers(questions: Array<Pick<Question, 'id' | 'correct
     const points = Number(question.points)
     if (!Number.isFinite(points) || points <= 0) continue
     possible += points
-    const submitted = Array.isArray(answers[question.id]) ? answers[question.id] : [answers[question.id]]
+    const submitted: unknown[] = Array.isArray(answers[question.id]) ? answers[question.id] as unknown[] : [answers[question.id]]
     const expected = canonicalAnswers(question.correct_answers)
-    const actual = submitted.map(item => String(item ?? '').trim().toLocaleLowerCase()).filter(Boolean).sort()
+    const actual = submitted.map((item: unknown) => String(item ?? '').trim().toLocaleLowerCase()).filter(Boolean).sort()
     if (expected.length > 0 && expected.length === actual.length && expected.every((item, index) => item === actual[index])) earned += points
   }
   return { score: possible > 0 ? Math.round((earned / possible) * 10000) / 100 : 0, earned, possible }
