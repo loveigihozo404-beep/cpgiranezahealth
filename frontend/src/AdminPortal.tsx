@@ -1243,7 +1243,7 @@ function AdminLearningContent() {
     completionText: 'has successfully completed the required learning and skills assessments for',
     footerText: 'Building Health. Changing Lives.',
     directorName: '',
-    orientation: 'portrait',
+    orientation: 'landscape',
     primaryColor: '#0879b9',
     showQr: true
   }, null, 2))
@@ -1302,13 +1302,13 @@ function AdminLearningContent() {
     })
   }
   return <div>
-    <div className="admin-page-header"><div><h1>Lessons, Exams & Certificates</h1><p>Manage course learning content, assessments and certificate wording.</p></div><button className="admin-btn admin-btn-ghost" onClick={() => void load()}><RefreshCw size={13} /> Refresh</button></div>
+    <div className="admin-page-header"><div><h1>Course Learning Builder</h1><p>Choose a course, add its lessons, then create the matching exam and questions below. Published content is what eligible students see.</p></div><button className="admin-btn admin-btn-ghost" onClick={() => void load()}><RefreshCw size={13} /> Refresh</button></div>
     <div className="admin-card" style={{ padding: 16, marginBottom: 16 }}><label className="admin-field"><span>Course</span><select value={courseId} onChange={event => setCourseId(event.target.value)}><option value="">Select course…</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label></div>
     {error && <div className="admin-card" style={{ padding: 12, color: '#ef7777' }}>{error}</div>}
     {notice && <div className="admin-card" style={{ padding: 12, color: '#42c6a5' }}>{notice}</div>}
     {loading ? <div className="admin-loading"><div className="admin-spinner" /></div> : <>
       <div className="admin-card">
-        <div className="admin-card-header"><h3>Course lessons</h3><button className="admin-btn admin-btn-primary" onClick={() => setLessonForm({ content_type: 'TEXT', is_published: true, sort_order: lessons.length + 1 })}><Plus size={13} /> Add lesson</button></div>
+        <div className="admin-card-header"><h3>1. Course lessons</h3><button className="admin-btn admin-btn-primary" onClick={() => setLessonForm({ content_type: 'TEXT', is_published: true, sort_order: lessons.length + 1 })}><Plus size={13} /> Add lesson</button></div>
         {lessons.map(lesson => <div key={lesson.id} className="admin-list-row"><div><strong>{lesson.title}</strong><small>{lesson.content_type} · {lesson.is_published ? 'Published' : 'Draft'}</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setLessonForm(lesson)}><Pencil size={12} /> Edit</button></div>)}
         {lessonForm && <form className="admin-form-grid" onSubmit={event => { event.preventDefault(); const fd = new FormData(event.currentTarget); void save('save_lesson', { id: lessonForm.id, title: fd.get('title'), description: fd.get('description'), content_type: fd.get('content_type'), content: fd.get('content'), sort_order: Number(fd.get('sort_order')), is_published: fd.get('is_published') === 'on' }) }}>
           <label className="admin-field"><span>Title</span><input name="title" defaultValue={lessonForm.title} required /></label>
@@ -1321,7 +1321,7 @@ function AdminLearningContent() {
         </form>}
       </div>
       <div className="admin-card">
-        <div className="admin-card-header"><h3>Final exam</h3><button className="admin-btn admin-btn-primary" onClick={() => setExamForm(activeExam || { pass_mark: 70, duration_minutes: 15, max_attempts: 3, is_published: true })}><Plus size={13} /> {activeExam ? 'Edit exam' : 'Create exam'}</button></div>
+        <div className="admin-card-header"><h3>2. Exam for this course</h3><button className="admin-btn admin-btn-primary" onClick={() => setExamForm(activeExam || { pass_mark: 70, duration_minutes: 15, max_attempts: 3, is_published: true })}><Plus size={13} /> {activeExam ? 'Edit exam' : 'Create exam'}</button></div>
         {exams.map(exam => <div className="admin-list-row" key={exam.id}><div><strong>{exam.title}</strong><small>Pass {exam.pass_mark}% · {exam.max_attempts} attempts · {exam.is_published ? 'Published' : 'Draft'}</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setExamForm(exam)}><Pencil size={12} /> Edit</button></div>)}
         {examForm && <form className="admin-form-grid" onSubmit={event => { event.preventDefault(); const fd = new FormData(event.currentTarget); void save('save_exam', { id: examForm.id, title: fd.get('title'), instructions: fd.get('instructions'), pass_mark: Number(fd.get('pass_mark')), duration_minutes: fd.get('duration_minutes') || null, max_attempts: Number(fd.get('max_attempts')), is_published: fd.get('is_published') === 'on' }) }}>
           <label className="admin-field"><span>Exam title</span><input name="title" defaultValue={examForm.title} required /></label>
@@ -1334,7 +1334,7 @@ function AdminLearningContent() {
         </form>}
       </div>
       <div className="admin-card">
-        <div className="admin-card-header"><h3>Exam questions</h3><button className="admin-btn admin-btn-primary" disabled={!activeExam} onClick={() => setQuestionForm({ exam_id: activeExam?.id, question_type: 'SINGLE_CHOICE', points: 1, sort_order: questions.length + 1 })}><Plus size={13} /> Add question</button></div>
+        <div className="admin-card-header"><h3>3. Exam questions and answers</h3><button className="admin-btn admin-btn-primary" disabled={!activeExam} onClick={() => setQuestionForm({ exam_id: activeExam?.id, question_type: 'SINGLE_CHOICE', points: 1, sort_order: questions.length + 1 })}><Plus size={13} /> Add question</button></div>
         {questions.map(question => <div className="admin-list-row" key={question.id}><div><strong>{question.question}</strong><small>{question.options.length} options · {question.points} point(s)</small></div><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setQuestionForm(question)}><Pencil size={12} /> Edit</button></div>)}
         {questionForm && <form className="admin-form-grid" onSubmit={event => { event.preventDefault(); const fd = new FormData(event.currentTarget); const options = String(fd.get('options') || '').split('\n').map(value => value.trim()).filter(Boolean); const correct = String(fd.get('correct_answers') || '').split('\n').map(value => value.trim()).filter(Boolean); void save('save_question', { id: questionForm.id, exam_id: questionForm.exam_id || activeExam?.id, question: fd.get('question'), question_type: fd.get('question_type'), options, correct_answers: correct, points: Number(fd.get('points')), sort_order: Number(fd.get('sort_order')) }) }}>
           <label className="admin-field admin-field-full"><span>Question</span><textarea name="question" rows={2} defaultValue={questionForm.question} required /></label>
