@@ -211,8 +211,8 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
     if (Number(incomplete[0]?.total ?? 0) !== Number(incomplete[0]?.completed ?? 0)) {
       throw new ApiError(409, 'LESSONS_NOT_COMPLETED', 'Complete every published lesson before taking the final exam.')
     }
-    const examRows = await database.query<QueryRow & { title: string; pass_mark: string; max_attempts: number }>(
-      `SELECT id::text AS id,title,pass_mark::text AS pass_mark,max_attempts
+    const examRows = await database.query<QueryRow & { title: string; pass_mark: string; max_attempts: number; duration_minutes: number | null }>(
+      `SELECT id::text AS id,title,pass_mark::text AS pass_mark,max_attempts,duration_minutes
          FROM course_exams WHERE id=$1::uuid AND course_id=$2::numeric AND is_published=true LIMIT 1`,
       [examId, enrollment.course_id],
     )
