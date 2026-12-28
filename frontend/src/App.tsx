@@ -2465,26 +2465,36 @@ function StudentSchedule() {
   )
 }
 
-function openCertificatePrintWindow(info: { student: string; course: string; number: string; code: string; date: string }): void {
+function openCertificatePrintWindow(info: { student: string; course: string; number: string; code: string; date: string }, template: Record<string, unknown> = {}): void {
   const escapeHtml = (value: string) => String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character))
   const student = escapeHtml(info.student)
   const course = escapeHtml(info.course || 'Training course')
   const number = escapeHtml(info.number)
   const code = escapeHtml(info.code)
   const date = escapeHtml(formatDate(info.date))
-  const verifyUrl = 'https://www.cpgiranezahealth.rw/verify-certificate?code=' + encodeURIComponent(info.code)
+  const templateText = (key: string, fallback: string) => escapeHtml(typeof template[key] === 'string' && String(template[key]).trim() ? String(template[key]) : fallback)
+  const heading = templateText('heading', 'BASIC LIFE SUPPORT')
+  const brandName = templateText('brandName', 'Carepath International Health Academy')
+  const introText = templateText('introText', 'This is to certify that')
+  const completionText = templateText('completionText', 'has successfully completed the required learning and skills assessments for')
+  const footerText = templateText('footerText', 'Scan this QR code to view the certificate holder, course and issue date on our official verification page.')
+  const directorName = templateText('directorName', '')
+  const orientation = template.orientation === 'landscape' ? 'landscape' : 'portrait'
+  const showQr = template.showQr !== false
+  const primaryColor = typeof template.primaryColor === 'string' && /^#[0-9a-f]{6}$/i.test(template.primaryColor) ? template.primaryColor : '#0879b9'
+  const verifyUrl = window.location.origin + '/verify-certificate?code=' + encodeURIComponent(info.code)
   const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=2&data=' + encodeURIComponent(verifyUrl)
   const printWindow = window.open('', '_blank', 'width=1000,height=1200')
   if (!printWindow) throw new Error('Please allow pop-ups to download or print your certificate.')
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + number + ' - Carepath International Health Academy Certificate</title><style>' +
-    '@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;width:210mm;min-height:297mm;background:#fff;color:#172033;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-    '.sheet{position:relative;width:210mm;min-height:297mm;margin:0 auto;padding:8mm 13mm 10mm;overflow:hidden;background:#fff;border:1px solid #dce4ec}.top{height:15mm;margin:-8mm -13mm 9mm;background:#0879b9;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:1.2px}.head{display:flex;align-items:center;justify-content:space-between;min-height:43mm;gap:8mm}.provider{font-size:25pt;line-height:1.03;font-weight:800;color:#0879b9}.brand{display:flex;align-items:center;gap:3mm;max-width:92mm}.brand img{width:30mm;height:25mm;object-fit:contain}.brand strong{display:block;color:#07549a;font-size:14pt;line-height:1.15}.brand span{display:block;color:#258b55;font-size:8pt;margin-top:1.5mm}.number{text-align:right;font-size:8.5pt;color:#475569;margin:3mm 0 7mm}.number b{color:#123e70}.intro{text-align:center;font-size:12pt;margin:0 0 3mm}.student{text-align:center;font-size:23pt;font-weight:800;color:#101827;margin:0 0 5mm;overflow-wrap:anywhere}.complete{text-align:center;font-size:11pt;line-height:1.55;margin:0 auto 3mm;max-width:165mm}.course{text-align:center;color:#07549a;font-size:17pt;font-weight:800;margin:0 auto 8mm;max-width:170mm}.details{display:grid;grid-template-columns:1fr 1fr;gap:7mm 14mm;margin:0 auto;width:88%;text-align:center}.detail b{display:block;color:#07549a;font-size:11pt;margin-bottom:2mm}.detail span{display:block;color:#374151;font-size:10pt;overflow-wrap:anywhere}.verification{display:flex;flex-direction:column;align-items:center;margin:9mm auto 0;text-align:center}.verification b{color:#07549a;font-size:11pt;margin-bottom:2mm}.verification img{width:38mm;height:38mm;object-fit:contain;margin:1mm auto}.verification span{font-size:8pt;color:#475569;overflow-wrap:anywhere;max-width:150mm}.verify-url{font-size:8pt;color:#07549a;margin-top:2mm;overflow-wrap:anywhere}.watermark{position:absolute;z-index:0;left:0;right:0;top:105mm;text-align:center;font-size:100pt;font-weight:900;color:rgba(8,121,185,.035);pointer-events:none}.sheet>*{position:relative;z-index:1}.top{z-index:2}.head{z-index:1}' +
+  let html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + number + ' - Carepath International Health Academy Certificate</title><style>' +
+    '@page{size:A4 ' + orientation + ';margin:0}*{box-sizing:border-box}html,body{margin:0;width:210mm;min-height:297mm;background:#fff;color:#172033;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.sheet{position:relative;width:210mm;min-height:297mm;margin:0 auto;padding:8mm 13mm 10mm;overflow:hidden;background:#fff;border:1px solid #dce4ec}.top{height:15mm;margin:-8mm -13mm 9mm;background:' + primaryColor + ';color:#fff;display:flex;align-items:center;justify-content:center;font-size:19pt;font-weight:800;letter-spacing:1.2px}.head{display:flex;align-items:center;justify-content:space-between;min-height:43mm;gap:8mm}.provider{font-size:25pt;line-height:1.03;font-weight:800;color:' + primaryColor + '}.brand{display:flex;align-items:center;gap:3mm;max-width:92mm}.brand img{width:30mm;height:25mm;object-fit:contain}.brand strong{display:block;color:#07549a;font-size:14pt;line-height:1.15}.brand span{display:block;color:#258b55;font-size:8pt;margin-top:1.5mm}.number{text-align:right;font-size:8.5pt;color:#475569;margin:3mm 0 7mm}.number b{color:#123e70}.intro{text-align:center;font-size:12pt;margin:0 0 3mm}.student{text-align:center;font-size:23pt;font-weight:800;color:#101827;margin:0 0 5mm;overflow-wrap:anywhere}.complete{text-align:center;font-size:11pt;line-height:1.55;margin:0 auto 3mm;max-width:165mm}.course{text-align:center;color:#07549a;font-size:17pt;font-weight:800;margin:0 auto 8mm;max-width:170mm}.details{display:grid;grid-template-columns:1fr 1fr;gap:7mm 14mm;margin:0 auto;width:88%;text-align:center}.detail b{display:block;color:#07549a;font-size:11pt;margin-bottom:2mm}.detail span{display:block;color:#374151;font-size:10pt;overflow-wrap:anywhere}.verification{display:flex;flex-direction:column;align-items:center;margin:9mm auto 0;text-align:center}.verification b{color:#07549a;font-size:11pt;margin-bottom:2mm}.verification img{width:38mm;height:38mm;object-fit:contain;margin:1mm auto}.verification span{font-size:8pt;color:#475569;overflow-wrap:anywhere;max-width:150mm}.verify-url{font-size:8pt;color:#07549a;margin-top:2mm;overflow-wrap:anywhere}.watermark{position:absolute;z-index:0;left:0;right:0;top:105mm;text-align:center;font-size:100pt;font-weight:900;color:rgba(8,121,185,.035);pointer-events:none}.sheet>*{position:relative;z-index:1}.top{z-index:2}.head{z-index:1}' +
     '@media screen{body{width:100%;min-height:100vh;background:#e9eef4;padding:12px}.sheet{box-shadow:0 8px 32px #10233b22}}@media print{html,body{width:210mm;height:297mm}.sheet{margin:0;box-shadow:none}}' +
     '</style></head><body><main class="sheet"><div class="watermark">✚</div><div class="top">BASIC LIFE SUPPORT</div>' +
-    '<header class="head"><div class="provider">BLS<br>Provider</div><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="Carepath International Health Academy logo"><div><strong>INTERNATIONAL<br>HEALTH ACADEMY</strong><span>Building Health. Changing Lives.</span></div></div></header>' +
-    '<div class="number">Certificate No. <b>' + number + '</b></div><p class="intro">This is to certify that</p><h1 class="student">' + student + '</h1><p class="complete">has successfully completed the required learning and skills assessments for</p><h2 class="course">' + course + '</h2>' +
-    '<div class="details"><div class="detail"><b>Issue Date</b><span>' + date + '</span></div><div class="detail"><b>Academy</b><span>Carepath International Health Academy</span></div><div class="detail"><b>Certificate Status</b><span>Issued</span></div><div class="detail"><b>Verification Code</b><span>' + code + '</span></div></div>' +
-    '<section class="verification"><b>SCAN TO VERIFY CERTIFICATE</b><img src="' + qrUrl + '" alt="QR code linking to the official certificate verification page"><span>Scan this QR code to view the certificate holder, course and issue date on our official verification page.</span><div class="verify-url">' + verifyUrl + '</div></section>' +
+    '<header class="head"><div class="provider">BLS<br>Provider</div><div class="brand"><img src="https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png" alt="Carepath International Health Academy logo"><div><strong>' + brandName + '</strong><span>Building Health. Changing Lives.</span></div></div></header>' +
+    '<div class="number">Certificate No. <b>' + number + '</b></div><p class="intro">' + introText + '</p><h1 class="student">' + student + '</h1><p class="complete">' + completionText + '</p><h2 class="course">' + course + '</h2>' +
+    '<div class="details"><div class="detail"><b>Issue Date</b><span>' + date + '</span></div><div class="detail"><b>Academy</b><span>' + brandName + '</span></div><div class="detail"><b>Certificate Status</b><span>Issued</span></div><div class="detail"><b>Verification Code</b><span>' + code + '</span></div>' + (directorName ? '<div class="detail"><b>Director</b><span>' + directorName + '</span></div>' : '') + '</div>' +
+    '<section class="verification">' + (showQr ? '<b>SCAN TO VERIFY CERTIFICATE</b><img src="' + qrUrl + '" alt="QR code linking to the official certificate verification page">' : '') + '<span>' + footerText + '</span><div class="verify-url">' + verifyUrl + '</div></section>' +
     '</main><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},900)})</script></body></html>'
   printWindow.document.open()
   printWindow.document.write(html)
@@ -2503,7 +2513,18 @@ function StudentCertificates() {
     try {
       setDownloading(item.id)
       const profile = await getCurrentProfile()
-      openCertificatePrintWindow({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date })
+      let template: Record<string, unknown> = {}
+      if (apiClient) {
+        const { data: sessionData } = await apiClient.auth.getSession()
+        if (sessionData.session?.access_token) {
+          const response = await fetch(`/api/certificate-template?certificate_id=${encodeURIComponent(item.id)}`, { headers: { Authorization: `Bearer ${sessionData.session.access_token}` } })
+          if (response.ok) {
+            const payload = await response.json() as { data?: Record<string, unknown> }
+            template = payload.data ?? {}
+          }
+        }
+      }
+      openCertificatePrintWindow({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date }, template)
     } catch (downloadError: unknown) {
       setError(downloadError instanceof Error ? downloadError.message : 'Certificate download failed.')
     } finally { setDownloading('') }
