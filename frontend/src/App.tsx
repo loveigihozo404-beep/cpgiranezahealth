@@ -396,10 +396,13 @@ function CourseCheckout() {
           navigate(`/login?next=${encodeURIComponent(`/checkout?course=${slug}`)}`, { replace: true })
           return
         }
-        if (isAdminRole(currentProfile.role)) { navigate('/admin', { replace: true }); return }
         if (!selectedCourse) { setError('This program is not currently available.'); return }
-        setProfile(currentProfile)
         setCourse(selectedCourse)
+        if (isAdminRole(currentProfile.role)) {
+          setError('You are signed in with an Admin account. To pay and study this course, sign in with a Student account.')
+          return
+        }
+        setProfile(currentProfile)
         setPhone(currentProfile.phone || '')
       } catch (loadError: unknown) {
         if (active) setError(loadError instanceof Error ? loadError.message : 'Payment details could not be loaded.')
@@ -513,7 +516,8 @@ function CourseCheckout() {
     } finally { setSubmitting(false) }
   }
   if (loading) return <section className="auth-page"><div className="auth-card"><p>Preparing secure payment…</p></div></section>
-  if (!course || !profile) return <section className="auth-page"><div className="auth-card"><p role="alert">{error || 'Program unavailable.'}</p><Link className="button button-light" to="/courses">Back to programs</Link></div></section>
+  if (!course) return <section className="auth-page"><div className="auth-card"><p role="alert">{error || 'Program unavailable.'}</p><Link className="button button-light" to="/courses">Back to programs</Link></div></section>
+  if (!profile) return <section className="auth-page"><div className="auth-card"><h1>{course.title}</h1><p role="alert">{error || 'A Student account is required to continue.'}</p><Link className="button button-primary" to={`/login?next=${encodeURIComponent(`/checkout?course=${course.slug}`)}`}>Sign in as a student</Link><Link className="text-link" to="/courses">Back to programs</Link></div></section>
   const amount = Number(String(course.price ?? '').replace(/[^0-9]/g, ''))
   if (amount <= 0) return <section className="auth-page"><div className="auth-card"><h1>{course.title}</h1><p>This program is free. Continue to create your enrollment.</p><Link className="button button-primary" to="/dashboard">Open student dashboard</Link></div></section>
   return <section className="auth-page"><div className="auth-shell auth-shell--simple"><div className="auth-card login-card">
