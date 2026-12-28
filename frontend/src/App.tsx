@@ -1138,7 +1138,7 @@ function VerifyCertificate() {
   }, [])
 
   const valid = result?.status === 'VALID'
-  return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Scan the QR code or enter a certificate number to verify an issued Carepath International Health Academy certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>This public page confirms the certificate's authenticity and current status.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={() => void verify()} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found && valid ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>{valid ? 'Certificate is VALID' : 'Certificate is REVOKED'}</strong><span>Holder: {result.name} · Course: {result.course} · Certificate No.: {result.number} · Issued: {result.date}</span>{valid && <button type="button" className="button button-primary" style={{ marginTop: 12 }} onClick={() => openCertificatePrintWindow({ student: result.name || 'Certificate holder', course: result.course || 'Training course', number: result.number || '', code: result.code || code, date: result.date || '' }, result.template || {})}>View / Download Certificate</button>}</> : <><X /><strong>Certificate Not Found</strong><span>No certificate matches that identifier. Contact Carepath International Health Academy if you believe this is an error.</span></>}</div>}</div></section></>
+  return <><PageIntro eyebrow="Certificate verification" title="Confirm a certificate with confidence." text="Scan the QR code or enter a certificate number to verify an issued Carepath International Health Academy certificate." /><section className="section"><div className="container verify-box"><ShieldCheck size={38} /><h2>Certificate lookup</h2><p>This public page confirms the certificate's authenticity and current status.</p><div className="verify-form"><input value={code} onChange={e => setCode(e.target.value)} placeholder="Certificate number or code" onKeyDown={e => e.key === 'Enter' && verify()} /><button className="button button-primary" onClick={() => void verify()} disabled={checking}>{checking ? 'Checking…' : 'Verify'}</button></div>{result && <div className={`verify-result ${result.found && valid ? 'valid' : 'invalid'}`}>{result.found ? <><CheckCircle2 /><strong>{valid ? 'Certificate is VALID' : 'Certificate is REVOKED'}</strong><span>Holder: {result.name} · Course: {result.course} · Certificate No.: {result.number} · Issued: {result.date}</span>{valid && <button type="button" className="button button-primary" style={{ marginTop: 12 }} onClick={() => void downloadCertificatePdf({ student: result.name || 'Certificate holder', course: result.course || 'Training course', number: result.number || '', code: result.code || code, date: result.date || '' }, result.template || {})}>View / Download Certificate</button>}</> : <><X /><strong>Certificate Not Found</strong><span>No certificate matches that identifier. Contact Carepath International Health Academy if you believe this is an error.</span></>}</div>}</div></section></>
 }
 function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const brand = useSiteContent('brand', BRAND_DEFAULTS)
@@ -2364,10 +2364,18 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token || ''}` },
         body: JSON.stringify({ operation: 'submit_exam', enrollment_id: enrollmentId, exam_id: data.exam.id, attempt_id: activeAttemptId, answers }),
       })
-      const payload = await response.json() as { data?: { score: number; passed: boolean; timed_out?: boolean; certificate?: { certificate_number: string } | null }; error?: string }
+      const payload = await response.json() as { data?: { score: number; passed: boolean; timed_out?: boolean; certificate?: { certificate_number: string; verification_code: string } | null }; error?: string }
       if (!response.ok || !payload.data) throw new Error(payload.error || 'Exam submission failed.')
       setNotice(payload.data.passed ? `You passed with ${payload.data.score}%. Your certificate has been issued.` : payload.data.timed_out ? 'Your exam time expired. This attempt was recorded as not passed.' : `Your score is ${payload.data.score}%. Review the lessons and try again if you have attempts remaining.`)
       setCertificateIssued(Boolean(payload.data.passed && payload.data.certificate))
+      if (payload.data.passed && payload.data.certificate?.verification_code) {
+        try {
+          await downloadIssuedCertificate(payload.data.certificate.verification_code)
+          setNotice('You passed with ' + payload.data.score + '%. Your original Carepath certificate PDF has been downloaded.')
+        } catch (downloadError) {
+          setNotice('You passed with ' + payload.data.score + '% and your certificate is issued. Automatic download could not finish: ' + (downloadError instanceof Error ? downloadError.message : 'Please use Certificates to download it.'))
+        }
+      }
       setAnswers({})
       await load()
     } catch (e) { setError(e instanceof Error ? e.message : 'Exam submission failed.') }
@@ -2400,7 +2408,7 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
         <p>Pass mark: {data.exam.pass_mark}% · Attempts: {data.exam.attempt_count}/{data.exam.max_attempts}{data.exam.duration_minutes ? ` · ${data.exam.duration_minutes} minutes` : ''}</p>
         {data.exam.attempts.filter(attempt => attempt.submitted_at).map(attempt => <p key={attempt.id}>Attempt {attempt.attempt_number}: {attempt.score}% — {attempt.passed ? 'Passed' : 'Not passed'}</p>)}
         {!allLessonsComplete && <p>Complete every lesson before starting the final exam.</p>}
-        {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Take Exam'}</button>}
+        {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Start Exam'}</button>}
         {remainingMs !== null && <p>{timeExpired ? 'Time expired. Submit now to record this attempt.' : `Time remaining: ${Math.floor(remainingMs / 60000)} min ${Math.floor((remainingMs / 1000) % 60)} sec`}</p>}
         {allLessonsComplete && activeAttemptId && data.exam.questions.map((question, index) => <fieldset className="student-exam-question" key={question.id}>
           <legend>{index + 1}. {question.question}</legend>
@@ -2726,6 +2734,196 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   printWindow.document.write(html)
   printWindow.document.close()
 }
+
+async function downloadCertificatePdf(info: { student: string; course: string; number: string; code: string; date: string }, template: Record<string, unknown> = {}): Promise<void> {
+  const portrait = template.orientation === 'portrait'
+  const width = portrait ? 2480 : 3508
+  const height = portrait ? 3508 : 2480
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Your browser could not prepare the certificate PDF.')
+  const safeColor = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+  const primary = safeColor(template.primaryColor, '#0879b9')
+  const background = safeColor(template.backgroundColor, '#ffffff')
+  const border = safeColor(template.borderColor, primary)
+  const borderStyle = ['solid','double','dashed'].includes(String(template.borderStyle)) ? String(template.borderStyle) : 'double'
+  const textValue = (key: string, fallback: string) => typeof template[key] === 'string' && String(template[key]).trim() ? String(template[key]).trim() : fallback
+  const loadImage = async (url: string): Promise<HTMLImageElement | null> => {
+    if (!/^https?:\/\//i.test(url)) return null
+    return new Promise(resolve => {
+      const image = new Image()
+      image.crossOrigin = 'anonymous'
+      image.onload = () => resolve(image)
+      image.onerror = () => resolve(null)
+      image.src = url
+    })
+  }
+  ctx.fillStyle = background
+  ctx.fillRect(0, 0, width, height)
+  const backgroundImage = await loadImage(textValue('backgroundImageUrl', ''))
+  if (backgroundImage) {
+    ctx.save()
+    ctx.globalAlpha = 0.18
+    const scale = Math.max(width / backgroundImage.width, height / backgroundImage.height)
+    const w = backgroundImage.width * scale, h = backgroundImage.height * scale
+    ctx.drawImage(backgroundImage, (width-w)/2, (height-h)/2, w, h)
+    ctx.restore()
+  }
+  const margin = Math.round(width * 0.035)
+  ctx.strokeStyle = border
+  ctx.lineWidth = 22
+  ctx.strokeRect(margin, margin, width-margin*2, height-margin*2)
+  if (borderStyle === 'double') {
+    ctx.lineWidth = 7
+    ctx.strokeRect(margin+22, margin+22, width-(margin+22)*2, height-(margin+22)*2)
+  } else if (borderStyle === 'dashed') {
+    ctx.setLineDash([28,18])
+    ctx.lineWidth = 10
+    ctx.strokeRect(margin+20, margin+20, width-(margin+20)*2, height-(margin+20)*2)
+    ctx.setLineDash([])
+  }
+  const heading = textValue('heading','BASIC LIFE SUPPORT')
+  const brand = textValue('brandName','Carepath International Health Academy')
+  const intro = textValue('introText','This is to certify that')
+  const completion = textValue('completionText','has successfully completed the required learning and skills assessments for')
+  const footer = textValue('footerText','Scan this QR code to verify this certificate.')
+  const director = textValue('directorName','')
+  const signatureTitle = textValue('signatureTitle','Director')
+  const city = textValue('cityCountry','Kigali, Rwanda')
+  const provider = textValue('providerLabel','BLS Provider')
+  const logo = await loadImage(textValue('logoUrl','https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png'))
+  const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=2&data=' + encodeURIComponent(window.location.origin + '/verify-certificate?code=' + info.code)
+  const qrResponse = await fetch(qrUrl, { mode: 'cors' })
+  if (!qrResponse.ok) throw new Error('The certificate QR code could not be generated. Please try again.')
+  const qrBlob = await qrResponse.blob()
+  const qrImage = await createImageBitmap(qrBlob)
+  ctx.fillStyle = primary
+  ctx.fillRect(margin+10, margin+10, width-(margin+10)*2, Math.round(height*0.105))
+  ctx.fillStyle = '#ffffff'
+  ctx.textAlign = 'center'
+  ctx.font = 'bold ' + Math.round(width*0.022) + 'px Arial'
+  ctx.fillText(heading, width/2, margin + Math.round(height*0.072), width-margin*4)
+  let y = margin + Math.round(height*0.19)
+  ctx.textAlign = 'left'
+  ctx.fillStyle = primary
+  ctx.font = 'bold ' + Math.round(width*0.025) + 'px Arial'
+  ctx.fillText(provider, margin+100, y)
+  if (logo) {
+    const maxW = Math.round(width*0.16), maxH = Math.round(height*0.12)
+    const scale = Math.min(maxW/logo.width,maxH/logo.height)
+    const lw=logo.width*scale, lh=logo.height*scale
+    ctx.drawImage(logo,width-margin-120-lw,y-lh/2,lw,lh)
+  }
+  ctx.textAlign='right'
+  ctx.fillStyle='#374151'
+  ctx.font=Math.round(width*0.009)+'px Arial'
+  ctx.fillText(brand,width-margin-110,y+Math.round(height*0.035),Math.round(width*0.48))
+  ctx.fillText(city,width-margin-110,y+Math.round(height*0.06),Math.round(width*0.48))
+  y += Math.round(height*0.09)
+  ctx.textAlign='center'
+  ctx.fillStyle='#475569'
+  ctx.font=Math.round(width*0.009)+'px Arial'
+  ctx.fillText('Certificate No. '+info.number,width/2,y)
+  y += Math.round(height*0.085)
+  ctx.fillStyle='#172033'
+  ctx.font=Math.round(width*0.013)+'px Arial'
+  ctx.fillText(intro,width/2,y)
+  y += Math.round(height*0.075)
+  ctx.fillStyle='#101827'
+  ctx.font='bold '+Math.round(width*0.038)+'px Arial'
+  ctx.fillText(info.student,width/2,y,width-margin*4)
+  y += Math.round(height*0.075)
+  ctx.fillStyle='#374151'
+  ctx.font=Math.round(width*0.012)+'px Arial'
+  ctx.fillText(completion,width/2,y,width-margin*4)
+  y += Math.round(height*0.08)
+  ctx.fillStyle='#07549a'
+  ctx.font='bold '+Math.round(width*0.026)+'px Arial'
+  ctx.fillText(info.course,width/2,y,width-margin*4)
+  y += Math.round(height*0.105)
+  const detailY=y
+  ctx.fillStyle='#07549a'
+  ctx.font='bold '+Math.round(width*0.011)+'px Arial'
+  ctx.fillText('ISSUE DATE',width*0.28,detailY)
+  ctx.fillText('CERTIFICATE STATUS',width*0.72,detailY)
+  ctx.fillStyle='#374151'
+  ctx.font=Math.round(width*0.01)+'px Arial'
+  ctx.fillText(formatDate(info.date),width*0.28,detailY+Math.round(height*0.035))
+  ctx.fillText('VALID · AUTHENTIC',width*0.72,detailY+Math.round(height*0.035))
+  if (director) {
+    ctx.fillStyle='#07549a'
+    ctx.font='bold '+Math.round(width*0.011)+'px Arial'
+    ctx.fillText(signatureTitle,width/2,detailY+Math.round(height*0.095))
+    ctx.fillStyle='#374151'
+    ctx.font=Math.round(width*0.012)+'px Arial'
+    ctx.fillText(director,width/2,detailY+Math.round(height*0.13))
+  }
+  const qrSize=Math.round(height*0.19), qrX=(width-qrSize)/2, qrY=height-margin-qrSize-Math.round(height*0.09)
+  ctx.drawImage(qrImage,qrX,qrY,qrSize,qrSize)
+  ctx.fillStyle='#07549a'
+  ctx.font='bold '+Math.round(width*0.009)+'px Arial'
+  ctx.fillText('SCAN TO VERIFY CERTIFICATE',width/2,qrY+qrSize+Math.round(height*0.025))
+  ctx.fillStyle='#475569'
+  ctx.font=Math.round(width*0.007)+'px Arial'
+  ctx.fillText(footer,width/2,qrY+qrSize+Math.round(height*0.055),width-margin*4)
+  qrImage.close()
+  const jpegBlob = await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not render the certificate PDF.')),'image/jpeg',0.94))
+  const jpeg = new Uint8Array(await jpegBlob.arrayBuffer())
+  const encoder = new TextEncoder()
+  const chunks: Uint8Array[]=[]
+  const offsets=[0]
+  let length=0
+  const append=(part:Uint8Array)=>{chunks.push(part);length+=part.length}
+  const addObject=(id:number,body:string,stream?:Uint8Array)=>{
+    offsets[id]=length
+    append(encoder.encode(id+' 0 obj\n'+body+(stream?'\nstream\n':'')))
+    if(stream)append(stream)
+    append(encoder.encode((stream?'\nendstream\n':'')+'endobj\n'))
+  }
+  append(encoder.encode('%PDF-1.4\n'))
+  addObject(1,'<< /Type /Catalog /Pages 2 0 R >>')
+  addObject(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+  const pageW=portrait?595.28:841.89, pageH=portrait?841.89:595.28
+  addObject(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageW+' '+pageH+'] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>')
+  const content=encoder.encode('q\n'+pageW+' 0 0 '+pageH+' 0 0 cm\n/Im0 Do\nQ\n')
+  addObject(4,'<< /Length '+content.length+' >>',content)
+  addObject(5,'<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>',jpeg)
+  const xref=length
+  let xrefText='xref\n0 6\n0000000000 65535 f \n'
+  for(let id=1;id<=5;id++)xrefText+=String(offsets[id]).padStart(10,'0')+' 00000 n \n'
+  append(encoder.encode(xrefText+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF'))
+  const total=chunks.reduce((sum,chunk)=>sum+chunk.length,0)
+  const pdfBytes=new Uint8Array(total)
+  let offset=0
+  for(const chunk of chunks){pdfBytes.set(chunk,offset);offset+=chunk.length}
+  const pdfBlob=new Blob([pdfBytes],{type:'application/pdf'})
+  const objectUrl=URL.createObjectURL(pdfBlob)
+  const link=document.createElement('a')
+  link.href=objectUrl
+  link.download='Carepath_Certificate_'+info.number.replace(/[^A-Za-z0-9_-]/g,'_')+'.pdf'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000)
+}
+
+async function downloadIssuedCertificate(code: string): Promise<void> {
+  if (!apiClient) throw new Error('Certificate service is unavailable.')
+  const { data, error } = await apiClient.rpc('verify_certificate', { p_code: code })
+  if (error) throw error
+  const certificate = (data as { certificate_number?: string; verification_code?: string; holder_name?: string; course_title?: string; issue_date?: string; status?: string; template_config?: Record<string, unknown> }[] | null)?.[0]
+  if (!certificate || String(certificate.status).toUpperCase() !== 'VALID') throw new Error('Your certificate could not be verified yet. Open Certificates and try again.')
+  await downloadCertificatePdf({
+    student: certificate.holder_name || 'Certificate holder',
+    course: certificate.course_title || 'Training course',
+    number: certificate.certificate_number || '',
+    code: certificate.verification_code || code,
+    date: certificate.issue_date || '',
+  }, certificate.template_config || {})
+}
+
 function StudentCertificates() {
   type CertificateRow = { id: string; course_id?: string; certificate_number: string; issue_date: string; status: string; verification_code: string; file_path?: string; file_name?: string; courses?: { title?: string }[] | { title?: string } }
   type EnrollmentRow = { id: string; course_id: string; status: string; courses?: { title?: string }[] | { title?: string }; course_schedules?: { ends_at?: string }[] | { ends_at?: string } }
@@ -2750,7 +2948,7 @@ function StudentCertificates() {
           }
         }
       }
-      openCertificatePrintWindow({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date }, template)
+      await downloadCertificatePdf({ student: profile?.full_name || 'Student', course: firstRelation(item.courses)?.title || 'Training course', number: item.certificate_number, code: item.verification_code, date: item.issue_date }, template)
     } catch (downloadError: unknown) {
       setError(downloadError instanceof Error ? downloadError.message : 'Certificate download failed.')
     } finally { setDownloading('') }
