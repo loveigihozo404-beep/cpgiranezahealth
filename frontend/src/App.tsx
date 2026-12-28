@@ -1241,10 +1241,18 @@ function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     setError('')
     setGoogleSubmitting(true)
     try {
-      const { data, error: googleError } = await apiClient.auth.signInWithGoogle({
+      let googleResult = await apiClient.auth.signInWithGoogle({
         credential,
         intent: isRegister ? 'signup' : 'login',
       })
+      // A verified Google identity may be new to an isolated Preview database.
+      // On the Login screen, safely provision/link the student account instead
+      // of leaving the user stranded with GOOGLE_ACCOUNT_NOT_FOUND.
+      const googleErrorCode = (googleResult.error as { code?: string } | null)?.code
+      if (!isRegister && googleErrorCode === 'GOOGLE_ACCOUNT_NOT_FOUND') {
+        googleResult = await apiClient.auth.signInWithGoogle({ credential, intent: 'signup' })
+      }
+      const { data, error: googleError } = googleResult
       if (googleError || !data.user) {
         setError(googleError?.message || 'Google sign-in could not complete. Please try again.')
         return
