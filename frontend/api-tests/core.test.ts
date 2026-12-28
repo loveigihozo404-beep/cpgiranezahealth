@@ -1029,16 +1029,41 @@ test('admission lookup and certificate verification RPCs return only approved pu
   assert.equal('id' in (admissionResult.json as any).data[0], false)
   assert.equal(admission.calls.length, 2)
   const certificate = scriptedDatabase([
-    [{ attempts: 1 }], [{ certificate_number: 'SYN-001', holder_name: 'Synthetic Holder', course_title: 'Synthetic Course', issue_date: '2026-01-01', status: 'VALID' }],
+    [{ attempts: 1 }], [{
+      certificate_number: 'SYN-001', verification_code: 'VC-SYNTHETIC', holder_name: 'Synthetic Holder',
+      course_title: 'Synthetic Course', issue_date: '2026-01-01', status: 'VALID',
+      template_config: { heading: 'Certificate of Completion', showQr: true },
+    }],
   ])
   const certificateResult = await request('/api/rpc/verify_certificate', {
     method: 'POST', env, ip: '203.0.113.16', getDatabase: () => certificate.database,
     body: { p_code: 'SYNTHETIC-CODE' },
   })
   assert.equal(certificateResult.response.statusCode, 200)
-  assert.equal('student_id' in (certificateResult.json as any).data[0], false)
-  assert.equal('file_path' in (certificateResult.json as any).data[0], false)
-  assert.match(certificate.calls[1].text, /upper\(c\.status\)='VALID'/)
+  const row = (certificateResult.json as any).data[0]
+  assert.equal(row.certificate_number, 'SYN-001')
+  assert.equal(row.verification_code, 'VC-SYNTHETIC')
+  assert.equal(row.status, 'VALID')
+  assert.deepEqual(row.template_config, { heading: 'Certificate of Completion', showQr: true })
+  assert.equal('student_id' in row, false)
+  assert.equal('file_path' in row, false)
+  assert.match(certificate.calls[1].text, /certificate_templates/)
+  assert.doesNotMatch(certificate.calls[1].text, /upper\\(c\\.status\\)='VALID'/)
+})
+
+test('certificate QR lookup reports revoked status rather than treating the certificate as missing', async () => {
+  const certificate = scriptedDatabase([
+    [{ attempts: 1 }], [{
+      certificate_number: 'SYN-REVOKED', verification_code: 'VC-REVOKED', holder_name: 'Synthetic Holder',
+      course_title: 'Synthetic Course', issue_date: '2026-01-01', status: 'REVOKED', template_config: {},
+    }],
+  ])
+  const result = await request('/api/rpc/verify_certificate', {
+    method: 'POST', env, ip: '203.0.113.17', getDatabase: () => certificate.database,
+    body: { p_code: 'VC-REVOKED' },
+  })
+  assert.equal(result.response.statusCode, 200)
+  assert.equal((result.json as any).data[0].status, 'REVOKED')
 })
 
 test('audit RPC requires an administrator and always records the authenticated actor', async () => {
