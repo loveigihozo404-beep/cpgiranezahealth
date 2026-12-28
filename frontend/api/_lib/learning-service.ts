@@ -108,7 +108,7 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
           [exam.id],
         ),
         database.query<QueryRow>(
-          `SELECT id::text AS id,attempt_number,score,passed,submitted_at
+          `SELECT id::text AS id,attempt_number,score,passed,started_at,submitted_at
              FROM course_exam_attempts WHERE exam_id=$1::uuid AND enrollment_id=$2::numeric AND student_id=$3::numeric
              ORDER BY attempt_number DESC`,
           [exam.id, enrollmentId, user.id],
@@ -157,6 +157,45 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
     return { status: 200, body: { data: { lesson_id: lessonId, completed: true } } }
   }
 
+
+  if (operation === 'start_exam') {
+    const examId = typeof body.exam_id === 'string' ? body.exam_id : ''
+    if (!/^[0-9a-f-]{36}$/i.test(examId)) throw new ApiError(422, 'INVALID_EXAM', 'Choose a valid exam.')
+    const incomplete = await database.query<QueryRow>(
+      `SELECT count(*)::int AS total,count(*) FILTER (WHERE p.completed_at IS NOT NULL)::int AS completed
+         FROM course_lessons l
+         LEFT JOIN course_lesson_progress p ON p.lesson_id=l.id AND p.enrollment_id=$2::numeric AND p.student_id=$3::numeric
+        WHERE l.course_id=$1::numeric AND l.is_published=true`,
+      [enrollment.course_id, enrollmentId, user.id],
+    )
+    if (Number(incomplete[0]?.total ?? 0) !== Number(incomplete[0]?.completed ?? 0)) throw new ApiError(409, 'LESSONS_NOT_COMPLETED', 'Complete every published lesson before starting the final exam.')
+    const exams = await database.query<QueryRow & { id: string; max_attempts: number; duration_minutes: number | null }>(
+      `SELECT id::text AS id,max_attempts,duration_minutes FROM course_exams WHERE id=$1::uuid AND course_id=$2::numeric AND is_published=true LIMIT 1`,
+      [examId, enrollment.course_id],
+    )
+    const exam = exams[0]
+    if (!exam) throw new ApiError(404, 'EXAM_NOT_FOUND', 'This exam is unavailable.')
+    const previous = await database.query<QueryRow & { id: string; attempt_number: number; started_at: string; submitted_at: string | null }>(
+      `SELECT id::text AS id,attempt_number,started_at,submitted_at FROM course_exam_attempts
+        WHERE exam_id=$1::uuid AND enrollment_id=$2::numeric AND student_id=$3::numeric
+        ORDER BY attempt_number DESC LIMIT 1`,
+      [examId, enrollmentId, user.id],
+    )
+    if (previous[0] && !previous[0].submitted_at) {
+      return { status: 200, body: { data: { attempt_id: previous[0].id, attempt_number: previous[0].attempt_number, started_at: previous[0].started_at, duration_minutes: exam.duration_minutes, resumed: true } } }
+    }
+    const attemptNumber = Number(previous[0]?.attempt_number ?? 0) + 1
+    if (attemptNumber > Number(exam.max_attempts)) throw new ApiError(409, 'MAX_ATTEMPTS_REACHED', 'You have used all available exam attempts.')
+    const inserted = await database.query<QueryRow & { id: string; started_at: string }>(
+      `INSERT INTO course_exam_attempts(exam_id,enrollment_id,student_id,attempt_number,answers)
+       VALUES($1::uuid,$2::numeric,$3::numeric,$4,'{}'::jsonb)
+       RETURNING id::text AS id,started_at`,
+      [examId, enrollmentId, user.id, attemptNumber],
+    )
+    if (!inserted[0]) throw new ApiError(503, 'EXAM_START_FAILED', 'The exam could not be started.')
+    return { status: 201, body: { data: { attempt_id: inserted[0].id, attempt_number: attemptNumber, started_at: inserted[0].started_at, duration_minutes: exam.duration_minutes } } }
+  }
+
   if (operation === 'submit_exam') {
     const examId = typeof body.exam_id === 'string' ? body.exam_id : ''
     if (!/^[0-9a-f-]{36}$/i.test(examId)) throw new ApiError(422, 'INVALID_EXAM', 'Choose a valid exam.')
@@ -179,12 +218,20 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
     )
     const exam = examRows[0]
     if (!exam) throw new ApiError(404, 'EXAM_NOT_FOUND', 'This exam is unavailable.')
-    const attempts = await database.query<QueryRow & { attempt_number: number }>(
-      `SELECT attempt_number FROM course_exam_attempts WHERE exam_id=$1::uuid AND enrollment_id=$2::numeric AND student_id=$3::numeric ORDER BY attempt_number DESC LIMIT 1`,
-      [examId, enrollmentId, user.id],
+    const attemptId = typeof body.attempt_id === 'string' ? body.attempt_id : ''
+    if (!/^[0-9a-f-]{36}$/i.test(attemptId)) throw new ApiError(422, 'INVALID_ATTEMPT', 'Start the exam before submitting answers.')
+    const activeAttempts = await database.query<QueryRow & { id: string; attempt_number: number; started_at: string }>(
+      `SELECT id::text AS id,attempt_number,started_at FROM course_exam_attempts
+        WHERE id=$1::uuid AND exam_id=$2::uuid AND enrollment_id=$3::numeric AND student_id=$4::numeric AND submitted_at IS NULL LIMIT 1`,
+      [attemptId, examId, enrollmentId, user.id],
     )
-    const attemptNumber = Number(attempts[0]?.attempt_number ?? 0) + 1
-    if (attemptNumber > Number(exam.max_attempts)) throw new ApiError(409, 'MAX_ATTEMPTS_REACHED', 'You have used all available exam attempts.')
+    const activeAttempt = activeAttempts[0]
+    if (!activeAttempt) throw new ApiError(409, 'ATTEMPT_NOT_ACTIVE', 'This exam attempt is no longer active. Start a new attempt if one is available.')
+    const elapsed = Date.now() - new Date(activeAttempt.started_at).getTime()
+    if (exam.duration_minutes && elapsed > Number(exam.duration_minutes) * 60_000) {
+      await database.query(`UPDATE course_exam_attempts SET answers='{}'::jsonb,score=0,passed=false,submitted_at=now() WHERE id=$1::uuid AND submitted_at IS NULL`, [attemptId])
+      return { status: 200, body: { data: { attempt_id: attemptId, attempt_number: activeAttempt.attempt_number, score: 0, earned_points: 0, possible_points: 0, passed: false, timed_out: true, pass_mark: Number(exam.pass_mark), certificate: null } } }
+    }
     const questionRows = await database.query<Question>(
       `SELECT id::text AS id,correct_answers,points FROM course_exam_questions WHERE exam_id=$1::uuid ORDER BY sort_order,created_at`,
       [examId],
@@ -195,14 +242,13 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
     if (Object.keys(answerMap).some(id => !validQuestionIds.has(id))) throw new ApiError(422, 'INVALID_ANSWERS', 'The submitted answers do not match this exam.')
     const result = scoreExamAnswers(questionRows, answerMap)
     const passed = result.score >= Number(exam.pass_mark)
-    const inserted = await database.query<QueryRow & { id: string }>(
-      `INSERT INTO course_exam_attempts(exam_id,enrollment_id,student_id,attempt_number,answers,score,passed,submitted_at)
-       VALUES($1::uuid,$2::numeric,$3::numeric,$4,$5::jsonb,$6,$7,now())
-       RETURNING id::text AS id`,
-      [examId, enrollmentId, user.id, attemptNumber, JSON.stringify(answerMap), result.score, passed],
+    const savedAttempt = await database.query<QueryRow & { id: string }>(
+      `UPDATE course_exam_attempts SET answers=$2::jsonb,score=$3,passed=$4,submitted_at=now()
+        WHERE id=$1::uuid AND student_id=$5::numeric AND submitted_at IS NULL
+        RETURNING id::text AS id`,
+      [attemptId, JSON.stringify(answerMap), result.score, passed, user.id],
     )
-    const attemptId = String(inserted[0]?.id ?? '')
-    if (!attemptId) throw new ApiError(503, 'EXAM_SUBMISSION_FAILED', 'Your exam result could not be saved.')
+    if (!savedAttempt[0]) throw new ApiError(409, 'ATTEMPT_ALREADY_SUBMITTED', 'This exam attempt has already been submitted.')
     let certificate: QueryRow | null = null
     if (passed) {
       await database.query(`UPDATE enrollments SET status='COMPLETED',updated_at=now() WHERE id=$1::numeric AND student_id=$2::numeric AND status='APPROVED'`, [enrollmentId, user.id])
@@ -216,7 +262,7 @@ export async function handleLearningRoute(request: RequestLike, database: Databa
       )
       certificate = certificateRows[0] ?? null
     }
-    return { status: 200, body: { data: { attempt_id: attemptId, attempt_number: attemptNumber, score: result.score, earned_points: result.earned, possible_points: result.possible, passed, pass_mark: Number(exam.pass_mark), certificate } } }
+    return { status: 200, body: { data: { attempt_id: attemptId, attempt_number: activeAttempt.attempt_number, score: result.score, earned_points: result.earned, possible_points: result.possible, passed, pass_mark: Number(exam.pass_mark), certificate } } }
   }
 
   throw new ApiError(400, 'INVALID_OPERATION', 'This learning operation is not supported.')
