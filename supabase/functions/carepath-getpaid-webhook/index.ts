@@ -127,6 +127,7 @@ Deno.serve(async request => {
     currency,
     method: method || null,
     settledAt: typeof payment.settledAt === "string" ? payment.settledAt : null,
+    failureReason: typeof payment.failureReason === "string" ? payment.failureReason.slice(0, 240) : null,
   }
 
   if (!alreadySucceeded) {
