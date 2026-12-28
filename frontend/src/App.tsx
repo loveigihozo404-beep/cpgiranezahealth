@@ -383,6 +383,8 @@ function CourseCheckout() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [network, setNetwork] = useState<'MTN_MOMO' | 'AIRTEL_MONEY' | ''>('')
+  const [activePaymentId, setActivePaymentId] = useState('')
+  const [paymentStatus, setPaymentStatus] = useState('')
   useEffect(() => {
     let active = true
     async function load() {
@@ -406,6 +408,53 @@ function CourseCheckout() {
     void load()
     return () => { active = false }
   }, [slug, navigate])
+  useEffect(() => {
+    if (!activePaymentId) return
+    let cancelled = false
+    let timer: number | undefined
+    const startedAt = Date.now()
+    const check = async () => {
+      try {
+        const { data: sessionData } = await apiClient.auth.getSession()
+        const token = sessionData?.session?.access_token
+        if (!token) throw new Error('Your session expired. Sign in again to check payment status.')
+        const response = await fetch(`/api/payments/status?id=${encodeURIComponent(activePaymentId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        })
+        const result = await response.json().catch(() => ({})) as { data?: { status?: string; failureReason?: string | null } }
+        if (!response.ok) throw new Error('Payment status could not be checked. Refresh and try again.')
+        if (cancelled) return
+        const status = String(result.data?.status || '').toUpperCase()
+        if (status === 'SUCCESS') {
+          setPaymentStatus('SUCCESS')
+          setMessage('Payment confirmed by GetPaid. Your enrollment is approved; open your student dashboard to start learning.')
+          setActivePaymentId('')
+          return
+        }
+        if (status === 'FAILED' || status === 'EXPIRED' || status === 'CANCELLED') {
+          setPaymentStatus('FAILED')
+          setError(result.data?.failureReason || 'GetPaid did not approve this payment. Check the test dashboard result and try a new payment attempt.')
+          setActivePaymentId('')
+          return
+        }
+        if (Date.now() - startedAt >= 10 * 60 * 1000) {
+          setMessage('Payment is still pending. Check the GetPaid dashboard; no course access is granted until confirmation.')
+          setActivePaymentId('')
+          return
+        }
+        timer = window.setTimeout(check, 2000)
+      } catch (pollError: unknown) {
+        if (!cancelled) {
+          setError(pollError instanceof Error ? pollError.message : 'Payment status could not be checked.')
+          setActivePaymentId('')
+        }
+      }
+    }
+    timer = window.setTimeout(check, 1500)
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer) }
+  }, [activePaymentId])
+
   useEffect(() => {
     const digits = phone.replace(/\\D/g, '')
     const local = digits.startsWith('250') ? digits.slice(3) : digits.startsWith('0') ? digits.slice(1) : digits
@@ -442,15 +491,25 @@ function CourseCheckout() {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${sessionData.session.access_token}`,
-          'Idempotency-Key': `carepath-enrollment-${enrollmentId}`
+          'Idempotency-Key': `carepath-${enrollmentId}-${crypto.randomUUID()}`
         },
         body: JSON.stringify({ enrollment_id: enrollmentId, phone: normalized })
       })
-      const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number } }
+      const result = await response.json().catch(() => ({})) as { error?: string; message?: string; data?: { status?: string; paymentId?: string; amount?: number; failureReason?: string | null } }
       if (!response.ok) throw new Error(result.error || result.message || 'GetPaid could not start this payment. Please try again.')
-      setMessage(result.data?.status === 'SUCCESS'
-        ? 'Payment is already confirmed. Your course access is being updated.'
-        : `Payment request sent to ${normalized}. Approve the mobile-money prompt on your phone. Your course opens after GetPaid confirms payment.`)
+      if (result.data?.status === 'SUCCESS') {
+        setPaymentStatus('SUCCESS')
+        setMessage('Payment is already confirmed. Your enrollment is approved.')
+      } else if (result.data?.status === 'FAILED') {
+        setPaymentStatus('FAILED')
+        throw new Error(result.data.failureReason || result.message || 'GetPaid declined this payment. Please try a new payment attempt.')
+      } else if (result.data?.paymentId) {
+        setPaymentStatus('PROCESSING')
+        setActivePaymentId(result.data.paymentId)
+        setMessage('Payment request created. This Preview uses the GetPaid simulator: it does not send a real prompt to your phone. Open the GetPaid test dashboard to approve or reject this test payment.')
+      } else {
+        setMessage(result.message || 'Payment request created. Waiting for GetPaid confirmation.')
+      }
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'Unable to start payment. Please try again.')
     } finally { setSubmitting(false) }
