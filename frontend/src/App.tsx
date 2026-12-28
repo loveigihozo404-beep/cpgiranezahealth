@@ -2703,7 +2703,7 @@ function openCertificatePrintWindow(info: { student: string; course: string; num
   const borderColor = safeColor(template.borderColor, primaryColor)
   const borderStyle = ['solid', 'double', 'dashed'].includes(String(template.borderStyle)) ? String(template.borderStyle) : 'double'
   const requestedLogo = typeof template.logoUrl === 'string' ? template.logoUrl.trim() : ''
-  const logoUrl = /^https?:\\/\\//i.test(requestedLogo) ? escapeHtml(requestedLogo) : 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png'
+  const logoUrl = /^https?:\/\//i.test(requestedLogo) ? escapeHtml(requestedLogo) : 'https://www.cpgiranezahealth.rw/cp-giraneza-health-logo.png'
   const verifyUrl = window.location.origin + '/verify-certificate?code=' + encodeURIComponent(info.code)
   const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=2&data=' + encodeURIComponent(verifyUrl)
   const printWindow = window.open('', '_blank', 'width=1000,height=1200')
