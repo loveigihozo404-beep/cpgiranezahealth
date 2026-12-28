@@ -9,7 +9,7 @@ import {
   Plus, Pencil, Trash2, Eye, EyeOff, Star, StarOff,
   RefreshCw, Shield, Home,
   UserCheck, Clock, CheckCheck, XCircle, Ban,
-  HeartPulse, ChevronRight, Archive, ArchiveRestore, FolderOpen, Globe
+  HeartPulse, ChevronRight, CreditCard, Archive, ArchiveRestore, FolderOpen, Globe
 } from 'lucide-react'
 import { apiClient, getCurrentProfile, isAdminRole, logAudit, getErrorMessage } from './lib/apiClient'
 import type { Profile } from './lib/apiClient'
@@ -197,6 +197,7 @@ const NAV_ITEMS = [
   { key: 'courses', label: 'Programmes', icon: BookOpen, section: 'LEARNING' },
   { key: 'schedules', label: 'Schedules', icon: Calendar, section: 'LEARNING' },
   { key: 'enrollments', label: 'Enrollments', icon: ClipboardList, section: 'LEARNING' },
+  { key: 'payments', label: 'Payments', icon: CreditCard, section: 'LEARNING' },
   { key: 'certificates', label: 'Certificates', icon: Award, section: 'LEARNING' },
   { key: 'website-content', label: 'Website Content', icon: Globe, section: 'CONTENT' },
   { key: 'news', label: 'News', icon: Newspaper, section: 'CONTENT' },
@@ -1217,6 +1218,45 @@ function AdminEnrollments({ toast }: { toast: (m: string, t?: ToastType) => void
   )
 }
 
+
+function AdminPayments() {
+  type PaymentRow = { id: string; enrollment_id: string; student_name: string; student_email: string; course_title: string; payment_method: string; amount: string; currency: string; status: string; provider_reference?: string | null; checkout_reference?: string | null; verified_at?: string | null; created_at: string }
+  const [items, setItems] = useState<PaymentRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const load = useCallback(async () => {
+    if (!apiClient) { setError('Admin API is unavailable.'); setLoading(false); return }
+    setLoading(true); setError('')
+    try {
+      const { data: session, error: sessionError } = await apiClient.auth.getSession()
+      if (sessionError || !session.session?.access_token) throw new Error('Your administrator session has expired.')
+      const response = await fetch('/api/admin/payments', { headers: { Authorization: `Bearer ${session.session.access_token}` } })
+      const payload = await response.json() as { data?: PaymentRow[]; error?: string }
+      if (!response.ok) throw new Error(payload.error || 'Unable to load payment records.')
+      setItems(payload.data ?? [])
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load payment records.') }
+    finally { setLoading(false) }
+  }, [])
+  useEffect(() => { void load() }, [load])
+  const filtered = items.filter(item => `${item.student_name} ${item.student_email} ${item.course_title} ${item.provider_reference ?? ''}`.toLowerCase().includes(query.toLowerCase()))
+  return <div>
+    <div className="admin-page-header"><div><h1>Payments</h1><p>Review GetPaid mobile-money transactions and confirmation status.</p></div><button className="admin-btn admin-btn-ghost" onClick={() => void load()}><RefreshCw size={13} /> Refresh</button></div>
+    <div className="admin-card">
+      <div className="admin-card-header"><div className="admin-filter-search"><Search size={14} /><input placeholder="Search student, course or reference…" value={query} onChange={event => setQuery(event.target.value)} /></div><span className="admin-table-muted">{filtered.length} payments</span></div>
+      {loading ? <div className="admin-loading"><div className="admin-spinner" /></div> : error ? <div className="admin-empty"><p>{error}</p><button className="admin-btn admin-btn-ghost" onClick={() => void load()}>Retry</button></div> : <div className="admin-table-wrap"><table className="admin-table">
+        <thead><tr><th>Student</th><th>Course</th><th>Amount</th><th>Method</th><th>Status</th><th>Reference</th><th>Created</th><th>Verified</th></tr></thead>
+        <tbody>{filtered.length === 0 ? <tr><td colSpan={8}><div className="admin-empty"><p>No payment records found.</p></div></td></tr> : filtered.map(item => <tr key={item.id}>
+          <td><strong>{item.student_name || '—'}</strong><small>{item.student_email}</small></td><td>{item.course_title}</td>
+          <td><strong>{Number(item.amount).toLocaleString()} {item.currency}</strong></td><td>{item.payment_method.replace('_',' ')}</td>
+          <td><StatusBadge status={item.status} /></td><td><code>{item.checkout_reference || item.provider_reference || '—'}</code></td>
+          <td>{fmtDate(item.created_at)}</td><td>{item.verified_at ? fmtDate(item.verified_at) : '—'}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    </div>
+  </div>
+}
+
 // ── Certificates ───────────────────────────────────────────────────────────
 function AdminCertificates({ toast }: { toast: (m: string, t?: ToastType) => void }) {
   const { data, loading, reload } = useAdminData(fetchCertificates)
@@ -2160,6 +2200,7 @@ export default function Admin() {
     courses: <AdminCourses toast={showToast} />,
     schedules: <AdminSchedules toast={showToast} />,
     enrollments: <AdminEnrollments toast={showToast} />,
+    payments: <AdminPayments />,
     certificates: <AdminCertificates toast={showToast} />,
     'website-content': <AdminWebsiteContent toast={showToast} />,
     news: <AdminNews toast={showToast} />,
