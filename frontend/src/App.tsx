@@ -2191,6 +2191,9 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
     finally { setSaving(false) }
   }
   const allLessonsComplete = Boolean(data && data.lessons.every(lesson => lesson.completed))
+  const activeAttempt = data?.exam?.attempts.find(attempt => attempt.id === activeAttemptId)
+  const remainingMs = activeAttempt && data?.exam?.duration_minutes ? Math.max(0, Date.parse(activeAttempt.started_at) + data.exam.duration_minutes * 60000 - clock) : null
+  const timeExpired = remainingMs !== null && remainingMs <= 0
   if (!opened) return <button type="button" className="button button-light" onClick={open}>Open lessons & exam</button>
   return <div className="student-learning-panel">
     <div className="student-panel-header"><h4>Course learning</h4><button type="button" className="button button-light" onClick={() => setOpened(false)}>Close</button></div>
@@ -2215,12 +2218,12 @@ function CourseLearningPanel({ enrollmentId }: { enrollmentId: string }) {
         {data.exam.attempts.filter(attempt => attempt.submitted_at).map(attempt => <p key={attempt.id}>Attempt {attempt.attempt_number}: {attempt.score}% — {attempt.passed ? 'Passed' : 'Not passed'}</p>)}
         {!allLessonsComplete && <p>Complete every lesson before starting the final exam.</p>}
         {allLessonsComplete && !activeAttemptId && data.exam.attempt_count < data.exam.max_attempts && <button type="button" className="button button-primary" disabled={saving} onClick={startExam}>{saving ? 'Starting…' : 'Start final exam'}</button>}
-        {activeAttemptId && data.exam.duration_minutes && <p>Time remaining: {Math.floor(Math.max(0, (Date.parse(data.exam.attempts.find(attempt => attempt.id === activeAttemptId)?.started_at || '') + data.exam.duration_minutes * 60000 - clock) / 60000))} min {Math.floor((Math.max(0, (Date.parse(data.exam.attempts.find(attempt => attempt.id === activeAttemptId)?.started_at || '') + data.exam.duration_minutes * 60000 - clock) / 1000)) % 60)} sec</p>}
+        {remainingMs !== null && <p>{timeExpired ? 'Time expired. Submit now to record this attempt.' : `Time remaining: ${Math.floor(remainingMs / 60000)} min ${Math.floor((remainingMs / 1000) % 60)} sec`}</p>}
         {allLessonsComplete && activeAttemptId && data.exam.questions.map((question, index) => <fieldset className="student-exam-question" key={question.id}>
           <legend>{index + 1}. {question.question}</legend>
           {question.options.map(option => <label key={option}><input type={question.question_type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'} name={question.id} checked={question.question_type === 'MULTIPLE_CHOICE' ? (Array.isArray(answers[question.id]) && (answers[question.id] as string[]).includes(option)) : answers[question.id] === option} onChange={event => setAnswers(current => ({ ...current, [question.id]: question.question_type === 'MULTIPLE_CHOICE' ? event.target.checked ? [...(Array.isArray(current[question.id]) ? current[question.id] as string[] : []), option] : (Array.isArray(current[question.id]) ? current[question.id] as string[] : []).filter(value => value !== option) : option }))} /> {option}</label>)}
         </fieldset>)}
-        {allLessonsComplete && activeAttemptId && <button type="button" className="button button-primary" disabled={saving || data.exam.questions.some(question => !answers[question.id] || Array.isArray(answers[question.id]) && !(answers[question.id] as string[]).length)} onClick={submitExam}>{saving ? 'Submitting…' : 'Submit final exam'}</button>}
+        {allLessonsComplete && activeAttemptId && <button type="button" className="button button-primary" disabled={saving || (!timeExpired && data.exam.questions.some(question => !answers[question.id] || Array.isArray(answers[question.id]) && !(answers[question.id] as string[]).length))} onClick={submitExam}>{saving ? 'Submitting…' : 'Submit final exam'}</button>}
         {data.exam.attempt_count >= data.exam.max_attempts && !data.exam.attempts.some(attempt => attempt.passed) && <p>You have used all exam attempts. Contact the institute for assistance.</p>}
       </section>}
       {!data.exam && <p>The final exam has not been published yet.</p>}
